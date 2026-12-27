@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Lexi">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#134e4a"/>
+      <stop offset="1" stop-color="#0b0b14"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f2937"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-weight="800" text-anchor="middle">
+    <rect x="46" y="118" width="96" height="96" rx="18" fill="#2dd4bf"/>
+    <text x="94" y="186" font-size="58" fill="#042f2e">L</text>
+    <rect x="154" y="118" width="96" height="96" rx="18" fill="#fbbf24"/>
+    <text x="202" y="186" font-size="58" fill="#422006">E</text>
+    <rect x="262" y="118" width="96" height="96" rx="18" fill="url(#tile)" stroke="#94a3b8" stroke-width="6"/>
+    <text x="310" y="186" font-size="58" fill="#e2e8f0">X</text>
+    <rect x="370" y="118" width="96" height="96" rx="18" fill="#2dd4bf"/>
+    <text x="418" y="186" font-size="58" fill="#042f2e">I</text>
+  </g>
+  <g>
+    <rect x="70" y="268" width="68" height="68" rx="14" fill="#2dd4bf"/>
+    <rect x="154" y="268" width="68" height="68" rx="14" fill="#fbbf24"/>
+    <rect x="238" y="268" width="68" height="68" rx="14" fill="url(#tile)" stroke="#94a3b8" stroke-width="5"/>
+    <rect x="322" y="268" width="68" height="68" rx="14" fill="#2dd4bf"/>
+    <rect x="406" y="268" width="68" height="68" rx="14" fill="url(#tile)" stroke="#94a3b8" stroke-width="5"/>
+  </g>
+  <g>
+    <rect x="112" y="360" width="68" height="68" rx="14" fill="url(#tile)" stroke="#94a3b8" stroke-width="5"/>
+    <rect x="196" y="360" width="68" height="68" rx="14" fill="#2dd4bf"/>
+    <rect x="280" y="360" width="68" height="68" rx="14" fill="#fbbf24"/>
+    <rect x="364" y="360" width="68" height="68" rx="14" fill="url(#tile)" stroke="#94a3b8" stroke-width="5"/>
+  </g>
+</svg>

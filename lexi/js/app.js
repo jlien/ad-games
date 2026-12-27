@@ -1,14 +1,14 @@
-/* Letterlock UI: board, keyboard, modes, stats, audio, persistence. */
+/* Lexi UI: board, keyboard, modes, stats, audio, persistence. */
 (function () {
   "use strict";
 
-  const Core = window.LetterlockCore;
-  const Words = window.LetterlockWords;
-  const SAVE_KEY = "letterlock-save-v1";
-  const STATS_KEY = "letterlock-stats-v1";
-  const PREFS_KEY = "letterlock-prefs-v1";
-  const HELP_KEY = "letterlock-help-v1";
-  const RECENT_KEY = "letterlock-recent-v1";
+  const Core = window.LexiCore;
+  const Words = window.LexiWords;
+  const SAVE_KEY = "lexi-save-v1";
+  const STATS_KEY = "lexi-stats-v1";
+  const PREFS_KEY = "lexi-prefs-v1";
+  const HELP_KEY = "lexi-help-v1";
+  const RECENT_KEY = "lexi-recent-v1";
   const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
 
   const boardEl = document.getElementById("board");
@@ -250,9 +250,9 @@
     const game = currentGame();
     if (revealing) return;
     if (game.status === "won") {
-      setStatus(mode === "daily" ? "Unlocked. Next lock at midnight." : "Unlocked. Tap Unlimited for a new lock.", "ok");
+      setStatus(mode === "daily" ? "Solved. Next word at midnight." : "Solved. Tap Unlimited for a new word.", "ok");
     } else if (game.status === "lost") {
-      setStatus("The lock was " + game.answer, "alert");
+      setStatus("The word was " + game.answer, "alert");
     } else if (game.message) {
       setStatus(game.message, "alert");
     } else if (mode === "daily") {
@@ -423,7 +423,7 @@
     if (statsTab === "daily" && games.daily && games.daily.status !== "playing") {
       nextEl.textContent = "Next Daily in " + Core.formatCountdown(Core.msUntilNextLocalMidnight());
     } else if (statsTab === "unlimited") {
-      nextEl.textContent = "Unlimited keeps dealing fresh locks, even offline.";
+      nextEl.textContent = "Unlimited keeps dealing fresh words, even offline.";
     } else {
       nextEl.textContent = "";
     }
@@ -560,7 +560,7 @@
     if (!localStorage.getItem(HELP_KEY)) openModal("help-modal");
   }
 
-  window.LetterlockApp = {
+  window.LexiApp = {
     getGame: function () { return currentGame(); },
     getStats: function () { return stats; },
     getMode: function () { return mode; },

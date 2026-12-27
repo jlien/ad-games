@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Letterlock">
+  <meta name="apple-mobile-web-app-title" content="Lexi">
   <meta name="description" content="Offline 5-letter word puzzle with Daily and Unlimited modes.">
-  <title>Letterlock</title>
+  <title>Lexi</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -20,7 +20,7 @@
     <header class="top">
       <div class="brand">
         <a href="../">Ad Games</a>
-        <h1>Letterlock</h1>
+        <h1>Lexi</h1>
       </div>
       <div class="tools">
         <button class="icon-btn" id="help-btn" type="button" aria-label="How to play">?</button>
@@ -35,10 +35,10 @@
       <button class="tab" id="mode-unlimited" type="button" role="tab" aria-selected="false">Unlimited</button>
     </div>
 
-    <div class="status" id="status" aria-live="polite">Guess the 5-letter lock</div>
+    <div class="status" id="status" aria-live="polite">Guess the 5-letter word</div>
 
     <div class="board-wrap">
-      <div class="board" id="board" aria-label="Letterlock board"></div>
+      <div class="board" id="board" aria-label="Lexi board"></div>
     </div>
 
     <div class="keyboard" id="keyboard" aria-label="On-screen keyboard"></div>
@@ -47,7 +47,7 @@
   <div class="modal hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="card">
       <h2 id="help-title">How to play</h2>
-      <p class="help">Crack the 5-letter lock in six guesses. Each guess must be a valid word.</p>
+      <p class="help">Guess the 5-letter word in six tries. Each guess must be a valid word.</p>
       <div class="examples">
         <div>
           <div class="ex-row"><span class="ex exact">C</span><span class="ex">R</span><span class="ex">A</span><span class="ex">N</span><span class="ex">E</span></div>
@@ -55,14 +55,14 @@
         </div>
         <div>
           <div class="ex-row"><span class="ex">P</span><span class="ex present">L</span><span class="ex">A</span><span class="ex">N</span><span class="ex">T</span></div>
-          <p class="help">Amber means the letter is in the lock, but elsewhere.</p>
+          <p class="help">Amber means the letter is in the word, but elsewhere.</p>
         </div>
         <div>
           <div class="ex-row"><span class="ex">S</span><span class="ex">H</span><span class="ex">I</span><span class="ex absent">P</span><span class="ex">S</span></div>
-          <p class="help">Dark tiles are letters that are not in the lock.</p>
+          <p class="help">Dark tiles are letters that are not in the word.</p>
         </div>
       </div>
-      <p class="help">Daily uses your local calendar date and works offline. Unlimited deals a fresh lock after every round.</p>
+      <p class="help">Daily uses your local calendar date and works offline. Unlimited deals a fresh word after every round.</p>
       <button class="btn primary" id="help-close" type="button">Play</button>
     </div>
   </div>

@@ -1,8 +1,8 @@
-/* Letterlock core: evaluation, hard mode, daily seeding, stats, sharing. */
+/* Lexi core: evaluation, hard mode, daily seeding, stats, sharing. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
-  root.LetterlockCore = api;
+  root.LexiCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
@@ -278,8 +278,8 @@
     const mode = opts.mode === "daily" ? "daily" : "unlimited";
     const score = opts.won ? String(opts.history.length) : "X";
     const title = mode === "daily"
-      ? "Letterlock #" + opts.number + " " + score + "/6"
-      : "Letterlock Unlimited " + score + "/6";
+      ? "Lexi #" + opts.number + " " + score + "/6"
+      : "Lexi Unlimited " + score + "/6";
     const hard = opts.hardMode ? "*" : "";
     const rows = (opts.history || []).map(function (row) {
       return shareSquares(row.marks, !!opts.highContrast);

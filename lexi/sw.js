@@ -1,5 +1,5 @@
-/* Letterlock service worker — prefix-isolated offline cache. */
-const CACHE = "letterlock-v1";
+/* Lexi service worker — prefix-isolated offline cache. */
+const CACHE = "lexi-v1";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -24,7 +24,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key.startsWith("letterlock-") && key !== CACHE).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => key.startsWith("lexi-") && key !== CACHE).map((key) => caches.delete(key)))
     ).then(() => self.clients.claim())
   );
 });

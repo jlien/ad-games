@@ -115,7 +115,7 @@ function testDailyAndStats() {
       { guess: "TRACE", marks: Core.evaluate("TRACE", "TRACE") },
     ],
   });
-  assert(share.indexOf("Letterlock #361 2/6") === 0, "share header");
+  assert(share.indexOf("Lexi #361 2/6") === 0, "share header");
   assert(share.indexOf("🟩") !== -1 && share.indexOf("🟨") !== -1, "share squares");
 }
 
