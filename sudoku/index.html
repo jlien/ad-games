@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sudoku">
+  <meta name="description" content="Offline Sudoku with long-press and double-tap note mode.">
+  <title>Sudoku</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="brand">
+        <a href="../">Ad Games</a>
+        <h1>Sudoku</h1>
+      </div>
+      <div class="meta">
+        <span class="pill" id="timer-pill">Time <b id="timer">0:00</b></span>
+        <button class="icon-btn" id="mute" type="button" aria-label="Mute sound">♪</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <select id="difficulty" aria-label="Difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+        <option value="expert">Expert</option>
+      </select>
+      <button class="btn primary" id="new-game" type="button">New Game</button>
+    </div>
+
+    <div class="status-row">
+      <button class="status-pill" id="mode-pill" type="button">Tap a cell · hold or double-tap for notes</button>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
+    </div>
+
+    <div class="pad" id="pad" aria-label="Number pad"></div>
+
+    <div class="actions">
+      <button class="btn" id="undo" type="button">Undo</button>
+      <button class="btn" id="erase" type="button">Erase</button>
+      <button class="btn" id="hint" type="button">Hint</button>
+    </div>
+
+    <p class="help">Long-press or double-tap a square to pencil notes. Keyboard: 1–9, arrows, N, Shift+digit.</p>
+  </main>
+
+  <div class="modal hidden" id="win-modal" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="card">
+      <h2 id="win-title">Solved</h2>
+      <p id="win-stats"></p>
+      <button class="btn primary" id="win-new" type="button">Play another</button>
+    </div>
+  </div>
+
+  <script src="./js/sudoku.js"></script>
+  <script src="./js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    }
+  </script>
+</body>
+</html>
