@@ -1,4 +1,4 @@
-/* Sudoku core: generator, unique-solution solver, notes, conflicts, undo. */
+/* Sudoku core: generator, unique-solution solver, notes, mistakes, hints, undo. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -8,6 +8,8 @@
 
   const SIZE = 81;
   const ALL = 0x3fe; // bits 1..9
+  const MAX_MISTAKES = 3;
+  const FREE_HINTS = 1;
 
   const DIFFICULTY = {
     easy: { clues: 40, minClues: 36 },
@@ -287,9 +289,29 @@
       noteMode: false,
       elapsedMs: 0,
       hintsUsed: 0,
+      hintsRemaining: FREE_HINTS,
+      mistakes: 0,
+      gameOver: false,
       won: false,
+      outcomeRecorded: false,
       history: [],
     };
+  }
+
+  function resetPuzzle(game) {
+    game.values = cloneGrid(game.puzzle);
+    game.notes = new Array(81).fill(0);
+    game.selected = firstEmpty(game.puzzle);
+    game.noteMode = false;
+    game.elapsedMs = 0;
+    game.hintsUsed = 0;
+    game.hintsRemaining = FREE_HINTS;
+    game.mistakes = 0;
+    game.gameOver = false;
+    game.won = false;
+    game.outcomeRecorded = false;
+    game.history = [];
+    return game;
   }
 
   function firstEmpty(grid) {
@@ -304,6 +326,9 @@
       selected: game.selected,
       noteMode: game.noteMode,
       hintsUsed: game.hintsUsed,
+      hintsRemaining: game.hintsRemaining,
+      mistakes: game.mistakes,
+      gameOver: game.gameOver,
       won: game.won,
     };
   }
@@ -314,7 +339,9 @@
     game.selected = snap.selected;
     game.noteMode = snap.noteMode;
     game.hintsUsed = snap.hintsUsed;
+    if (snap.hintsRemaining != null) game.hintsRemaining = snap.hintsRemaining;
     game.won = snap.won;
+    // Mistakes and gameOver are not restored: undo never refunds a strike.
   }
 
   function pushHistory(game) {
@@ -323,6 +350,17 @@
   }
 
   function isGiven(game, i) { return game.puzzle[i] !== 0; }
+
+  function isLocked(game) { return !!(game.won || game.gameOver); }
+
+  function isWrongCell(game, i) {
+    const v = game.values[i];
+    return !!(v && !isGiven(game, i) && v !== game.solution[i]);
+  }
+
+  function wrongDigit(game, i, n) {
+    return n !== game.solution[i];
+  }
 
   function selectCell(game, i) {
     if (i < 0 || i > 80) return;
@@ -351,7 +389,7 @@
   }
 
   function applyDigit(game, n) {
-    if (game.won) return false;
+    if (isLocked(game)) return false;
     const i = game.selected;
     if (i == null || isGiven(game, i)) return false;
     if (n < 1 || n > 9) return false;
@@ -368,16 +406,23 @@
       return true;
     }
 
+    const previous = game.values[i];
     pushHistory(game);
     game.values[i] = n;
     game.notes[i] = 0;
     prunePeerNotes(game.notes, i, n);
-    game.won = isSolved(game);
+
+    if (wrongDigit(game, i, n) && previous !== n) {
+      game.mistakes = Math.min(MAX_MISTAKES, (game.mistakes || 0) + 1);
+      if (game.mistakes >= MAX_MISTAKES) game.gameOver = true;
+    }
+
+    game.won = !game.gameOver && isSolved(game);
     return true;
   }
 
   function erase(game) {
-    if (game.won) return false;
+    if (isLocked(game)) return false;
     const i = game.selected;
     if (i == null || isGiven(game, i)) return false;
     if (!game.values[i] && !game.notes[i]) return false;
@@ -388,13 +433,14 @@
   }
 
   function undo(game) {
-    if (!game.history.length) return false;
+    if (isLocked(game) || !game.history.length) return false;
     restore(game, game.history.pop());
     return true;
   }
 
   function hint(game) {
-    if (game.won) return -1;
+    if (isLocked(game)) return -1;
+    if ((game.hintsRemaining || 0) <= 0) return -1;
     let target = game.selected;
     const needs = (i) => !isGiven(game, i) && game.values[i] !== game.solution[i];
     if (target == null || !needs(target)) {
@@ -419,6 +465,7 @@
     prunePeerNotes(game.notes, target, game.solution[target]);
     game.noteMode = false;
     game.hintsUsed++;
+    game.hintsRemaining = Math.max(0, (game.hintsRemaining || 0) - 1);
     game.won = isSolved(game);
     return target;
   }
@@ -439,7 +486,11 @@
       noteMode: game.noteMode,
       elapsedMs: game.elapsedMs,
       hintsUsed: game.hintsUsed,
+      hintsRemaining: game.hintsRemaining,
+      mistakes: game.mistakes,
+      gameOver: game.gameOver,
       won: game.won,
+      outcomeRecorded: game.outcomeRecorded,
       history: game.history,
     };
   }
@@ -456,9 +507,19 @@
       noteMode: !!data.noteMode,
       elapsedMs: data.elapsedMs || 0,
       hintsUsed: data.hintsUsed || 0,
+      hintsRemaining: data.hintsRemaining == null
+        ? Math.max(0, FREE_HINTS - (data.hintsUsed || 0))
+        : Math.max(0, data.hintsRemaining | 0),
+      mistakes: Math.max(0, data.mistakes | 0),
+      gameOver: !!data.gameOver,
       won: !!data.won,
+      outcomeRecorded: !!data.outcomeRecorded,
       history: Array.isArray(data.history) ? data.history : [],
     };
+    if (game.mistakes >= MAX_MISTAKES) {
+      game.mistakes = MAX_MISTAKES;
+      game.gameOver = true;
+    }
     return game;
   }
 
@@ -466,6 +527,8 @@
     SIZE,
     DIFFICULTY,
     PEERS,
+    MAX_MISTAKES,
+    FREE_HINTS,
     idx, rowOf, colOf, boxOf, bit,
     countSolutions,
     solve,
@@ -475,6 +538,7 @@
     digitCounts,
     prunePeerNotes,
     createGame,
+    resetPuzzle,
     selectCell,
     setNoteMode,
     toggleNoteMode,
@@ -484,6 +548,8 @@
     hint,
     isSolved,
     isGiven,
+    isLocked,
+    isWrongCell,
     serialize,
     deserialize,
   };

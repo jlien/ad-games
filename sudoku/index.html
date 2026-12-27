@@ -23,10 +23,21 @@
         <h1>Sudoku</h1>
       </div>
       <div class="meta">
-        <span class="pill" id="timer-pill">Time <b id="timer">0:00</b></span>
+        <button class="icon-btn text-btn" id="stats-btn" type="button" aria-label="Statistics">Stats</button>
+        <button class="icon-btn text-btn" id="help-btn" type="button" aria-label="Help">Help</button>
         <button class="icon-btn" id="mute" type="button" aria-label="Mute sound">♪</button>
       </div>
     </header>
+
+    <div class="hud" id="hud">
+      <span class="pill" id="timer-pill">Time <b id="timer">0:00</b></span>
+      <span class="pill mistakes-pill" id="mistakes-pill" aria-live="polite">
+        Mistakes <b id="mistakes">0 / 3</b>
+        <span class="strikes" id="strikes" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+      </span>
+    </div>
 
     <div class="toolbar">
       <select id="difficulty" aria-label="Difficulty">
@@ -51,7 +62,7 @@
     <div class="actions">
       <button class="btn" id="undo" type="button">Undo</button>
       <button class="btn" id="erase" type="button">Erase</button>
-      <button class="btn" id="hint" type="button">Hint</button>
+      <button class="btn" id="hint" type="button">Hint (1)</button>
     </div>
 
     <p class="help">Long-press or double-tap a square to pencil notes. Keyboard: 1–9, arrows, N, Shift+digit.</p>
@@ -60,12 +71,66 @@
   <div class="modal hidden" id="win-modal" role="dialog" aria-modal="true" aria-labelledby="win-title">
     <div class="card">
       <h2 id="win-title">Solved</h2>
+      <p class="best-banner hidden" id="win-best">New Best Time!</p>
       <p id="win-stats"></p>
       <button class="btn primary" id="win-new" type="button">Play another</button>
     </div>
   </div>
 
+  <div class="modal hidden" id="lose-modal" role="dialog" aria-modal="true" aria-labelledby="lose-title">
+    <div class="card">
+      <h2 id="lose-title">Game Over</h2>
+      <p id="lose-stats"></p>
+      <label class="modal-label" for="lose-difficulty">Difficulty</label>
+      <select id="lose-difficulty" aria-label="New game difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+        <option value="expert">Expert</option>
+      </select>
+      <div class="modal-actions">
+        <button class="btn primary" id="lose-retry" type="button">Try Again</button>
+        <button class="btn" id="lose-new" type="button">New Game</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="stats-modal" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+    <div class="card stats-card">
+      <h2 id="stats-title">Statistics</h2>
+      <div class="stat-tabs" id="stat-tabs" role="tablist" aria-label="Difficulty">
+        <button class="stat-tab active" type="button" data-diff="overall" role="tab" aria-selected="true">All</button>
+        <button class="stat-tab" type="button" data-diff="easy" role="tab" aria-selected="false">Easy</button>
+        <button class="stat-tab" type="button" data-diff="medium" role="tab" aria-selected="false">Med</button>
+        <button class="stat-tab" type="button" data-diff="hard" role="tab" aria-selected="false">Hard</button>
+        <button class="stat-tab" type="button" data-diff="expert" role="tab" aria-selected="false">Expert</button>
+      </div>
+      <dl class="stat-grid" id="stat-grid"></dl>
+      <button class="btn primary" id="stats-close" type="button">Close</button>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="card help-card">
+      <h2 id="help-title">How to play</h2>
+      <p>Fill every row, column, and 3×3 box with the digits 1–9. A wrong digit counts as a mistake. Three mistakes ends the game.</p>
+      <p>Long-press or double-tap a square to pencil notes. Notes never count as mistakes. Each game includes 1 free hint.</p>
+      <button class="btn primary" id="help-close" type="button">Close</button>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="hints-modal" role="dialog" aria-modal="true" aria-labelledby="hints-title">
+    <div class="card">
+      <h2 id="hints-title">Out of free hints</h2>
+      <p id="hints-copy">You've used your free hint for this game. Each new game includes 1 free hint.</p>
+      <p class="muted-note" id="hints-note">Extra hints are not available yet.</p>
+      <button class="btn primary" id="hints-close" type="button">OK</button>
+    </div>
+  </div>
+
   <script src="./js/sudoku.js"></script>
+  <script src="./js/hints.js"></script>
+  <script src="./js/stats.js"></script>
   <script src="./js/app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
