@@ -1,80 +1,85 @@
-/* Service worker: offline support with clean updates.
- * - Navigations: network-first, cache fallback.
- * - Code assets (js/css): network-first, cache fallback — one reload always gets fresh code.
- * - Media (audio/icon): cache-first (never change). */
-const CACHE = 'chess-v9';
+/* Chess service worker: offline support with prefix-isolated caches.
+ * HTML/JS/CSS/manifest/sw.js: network-first with cache fallback.
+ * Icons and audio: cache-first. */
+const CACHE = "chess-v10";
+const PRECACHE = [
+  "./",
+  "./index.html",
+  "./manifest.json",
+  "./sw.js",
+  "./css/style.css",
+  "./js/app.js",
+  "./js/engine-worker.js",
+  "./vendor/chess.js",
+  "./icon.svg",
+  "./audio/move.wav",
+  "./audio/capture.wav",
+];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(["./", "index.html", "manifest.json", "icon.svg"])).then(() => self.skipWaiting())
+    caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k.startsWith('chess-') && k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith("chess-") && k !== CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
+
+function isMedia(url) {
+  return /\.(?:wav|mp3|svg|png|ico|jpe?g|webp)$/i.test(url.pathname);
+}
+
+async function cachePut(req, res) {
+  if (!res || !res.ok) return;
+  const cache = await caches.open(CACHE);
+  await cache.put(req, res.clone());
+}
+
+async function cacheMatch(req) {
+  const cache = await caches.open(CACHE);
+  const direct = await cache.match(req, { ignoreSearch: true });
+  if (direct) return direct;
+  if (req.mode === "navigate") {
+    return (await cache.match("./index.html")) || (await cache.match("./"));
+  }
+  return undefined;
+}
+
+async function networkFirst(req) {
+  try {
+    const res = req.mode === "navigate"
+      ? await fetch(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "follow" })
+      : await fetch(req, { cache: "no-cache" });
+    if (res && res.ok) await cachePut(req, res);
+    return res;
+  } catch (err) {
+    const cached = await cacheMatch(req);
+    if (cached) return cached;
+    throw err;
+  }
+}
+
+async function cacheFirst(req) {
+  const cached = await caches.open(CACHE).then((cache) => cache.match(req, { ignoreSearch: true }));
+  if (cached) return cached;
+  const res = await fetch(req);
+  if (res && res.ok) await cachePut(req, res);
+  return res;
+}
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
 
-  const isNav = e.request.mode === "navigate" ||
-    (e.request.headers.get("accept") || "").includes("text/html");
-  const isManifest = /(^|\/)manifest\.json$/.test(url.pathname);
-  const isMedia = !isManifest && /\.(wav|mp3|svg|png|ico|json)$/.test(url.pathname);
-
-  if (isNav) {
-    e.respondWith(
-      fetch(e.request)
-        .then((resp) => {
-          const copy = resp.clone();
-          caches.open(CACHE).then((c) => c.put("./", copy));
-          return resp;
-        })
-        .catch(() => caches.match("./"))
-    );
+  if (isMedia(url)) {
+    e.respondWith(cacheFirst(e.request));
     return;
   }
-
-  if (isManifest) {
-    // manifest: network-first so updates aren't stuck stale
-    e.respondWith(
-      fetch(e.request, { cache: "no-cache" })
-        .then((resp) => {
-          if (resp.ok) {
-            const copy = resp.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return resp;
-        })
-        .catch(() => caches.match(e.request, { ignoreSearch: true }))
-    );
-    return;
-  }
-
-  if (isMedia) {
-    // cache-first: these never change
-    e.respondWith(
-      caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request))
-    );
-    return;
-  }
-
-  // code: network-first so updates always land; cache covers offline
-  e.respondWith(
-    fetch(e.request)
-      .then((resp) => {
-        if (resp.ok) {
-          const copy = resp.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return resp;
-      })
-      .catch(() => caches.match(e.request))
-  );
+  e.respondWith(networkFirst(e.request));
 });

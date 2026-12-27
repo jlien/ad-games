@@ -1,6 +1,19 @@
-/* Tidebloom service worker — generated at build */
-const CACHE = "tidebloom-1798167836365";
-const PRECACHE = ["./","./index.html","./assets/index-BRoCT-uJ.css","./assets/index-CvtEvnwI.js","./icons/apple-touch-icon.png","./icons/favicon-32.png","./icons/icon-192.png","./icons/icon-512-maskable.png","./icons/icon-512.png","./manifest.webmanifest","./og.jpg"];
+/* Tidebloom service worker — prefix-isolated offline cache. */
+const CACHE = "tidebloom-v2";
+const PRECACHE = [
+  "./",
+  "./index.html",
+  "./sw.js",
+  "./assets/index-BRoCT-uJ.css",
+  "./assets/index-CvtEvnwI.js",
+  "./icons/apple-touch-icon.png",
+  "./icons/favicon-32.png",
+  "./icons/icon-192.png",
+  "./icons/icon-512-maskable.png",
+  "./icons/icon-512.png",
+  "./manifest.webmanifest",
+  "./og.jpg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -28,7 +41,6 @@ function isImageRequest(req, url) {
 }
 
 function networkRequest(req) {
-  // Navigation requests cannot be reconstructed with a non-default cache mode.
   if (req.mode === "navigate") {
     return fetch(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "follow" });
   }
@@ -59,7 +71,7 @@ async function cachePut(req, res) {
 
 async function cacheMatch(req) {
   const cache = await caches.open(CACHE);
-  const direct = await cache.match(req);
+  const direct = await cache.match(req, { ignoreSearch: true });
   if (direct) return direct;
   if (req.mode === "navigate") {
     return (await cache.match("./index.html")) || (await cache.match("./"));
@@ -80,7 +92,7 @@ async function networkFirst(req) {
 }
 
 async function cacheFirst(req) {
-  const cached = await caches.open(CACHE).then((cache) => cache.match(req));
+  const cached = await caches.open(CACHE).then((cache) => cache.match(req, { ignoreSearch: true }));
   if (cached) return cached;
   const res = await withTimeout(fetch(req), NETWORK_TIMEOUT_MS);
   if (res && res.ok) await cachePut(req, res);
