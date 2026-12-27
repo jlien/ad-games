@@ -1,5 +1,5 @@
 /* Sudoku service worker — prefix-isolated offline cache. */
-const CACHE = "sudoku-v1";
+const CACHE = "sudoku-v2";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -7,6 +7,8 @@ const PRECACHE = [
   "./sw.js",
   "./css/style.css",
   "./js/sudoku.js",
+  "./js/hints.js",
+  "./js/stats.js",
   "./js/app.js",
   "./icon.svg",
   "./icon-192.png",
