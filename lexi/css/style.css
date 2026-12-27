@@ -320,6 +320,15 @@ html.contrast .tile.hinted {
 .card p, .help { color: var(--muted); margin: 0 0 12px; }
 .help { font-size: 14px; }
 
+.hints-card {
+  text-align: center;
+}
+
+.hints-card .btn {
+  min-width: 120px;
+  padding: 0 18px;
+}
+
 .muted-note {
   font-size: 13px;
   margin-top: -4px;
