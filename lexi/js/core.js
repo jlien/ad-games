@@ -1,4 +1,4 @@
-/* Lexi core: evaluation, hard mode, daily seeding, stats, sharing. */
+/* Lexi core: evaluation, hard mode, daily seeding, stats, sharing, hints. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -121,23 +121,35 @@
     return counts;
   }
 
-  function hardModeError(guess, history) {
+  function hardModeError(guess, history, hints) {
     const g = normalize(guess);
-    if (!history || !history.length) return null;
+    const hintList = Array.isArray(hints) ? hints : [];
+    if ((!history || !history.length) && !hintList.length) return null;
     const requiredPos = new Array(WORD_LEN).fill(null);
     const minCount = Object.create(null);
 
-    for (let h = 0; h < history.length; h++) {
-      const row = history[h];
-      const word = normalize(row.guess);
-      const marks = row.marks;
-      for (let i = 0; i < WORD_LEN; i++) {
-        if (marks[i] === EXACT) requiredPos[i] = word[i];
+    if (history) {
+      for (let h = 0; h < history.length; h++) {
+        const row = history[h];
+        const word = normalize(row.guess);
+        const marks = row.marks;
+        for (let i = 0; i < WORD_LEN; i++) {
+          if (marks[i] === EXACT) requiredPos[i] = word[i];
+        }
+        const revealed = letterCounts(word, marks, [EXACT, PRESENT]);
+        Object.keys(revealed).forEach(function (ch) {
+          minCount[ch] = Math.max(minCount[ch] || 0, revealed[ch]);
+        });
       }
-      const revealed = letterCounts(word, marks, [EXACT, PRESENT]);
-      Object.keys(revealed).forEach(function (ch) {
-        minCount[ch] = Math.max(minCount[ch] || 0, revealed[ch]);
-      });
+    }
+
+    for (let i = 0; i < hintList.length; i++) {
+      const hint = hintList[i];
+      const pos = hint && hint.pos;
+      const letter = normalize(hint && hint.letter);
+      if (pos == null || pos < 0 || pos >= WORD_LEN || !/^[A-Z]$/.test(letter)) continue;
+      requiredPos[pos] = letter;
+      minCount[letter] = Math.max(minCount[letter] || 0, 1);
     }
 
     for (let i = 0; i < WORD_LEN; i++) {
@@ -165,20 +177,92 @@
     return n + "th";
   }
 
-  function keyboardMarks(history) {
+  function keyboardMarks(history, hints) {
     const keys = Object.create(null);
-    if (!history) return keys;
-    for (let h = 0; h < history.length; h++) {
-      const word = normalize(history[h].guess);
-      const marks = history[h].marks;
-      for (let i = 0; i < WORD_LEN; i++) {
-        const ch = word[i];
-        const next = marks[i];
-        const prev = keys[ch];
-        if (!prev || RANK[next] > RANK[prev]) keys[ch] = next;
+    if (history) {
+      for (let h = 0; h < history.length; h++) {
+        const word = normalize(history[h].guess);
+        const marks = history[h].marks;
+        for (let i = 0; i < WORD_LEN; i++) {
+          const ch = word[i];
+          const next = marks[i];
+          const prev = keys[ch];
+          if (!prev || RANK[next] > RANK[prev]) keys[ch] = next;
+        }
       }
     }
+    const hintList = Array.isArray(hints) ? hints : [];
+    for (let i = 0; i < hintList.length; i++) {
+      const letter = normalize(hintList[i] && hintList[i].letter);
+      if (/^[A-Z]$/.test(letter)) keys[letter] = EXACT;
+    }
     return keys;
+  }
+
+  function cloneHints(hints) {
+    if (!Array.isArray(hints)) return [];
+    const out = [];
+    const seen = Object.create(null);
+    for (let i = 0; i < hints.length; i++) {
+      const pos = hints[i] && hints[i].pos;
+      const letter = normalize(hints[i] && hints[i].letter);
+      if (pos == null || pos < 0 || pos >= WORD_LEN || !/^[A-Z]$/.test(letter)) continue;
+      if (seen[pos]) continue;
+      seen[pos] = true;
+      out.push({ pos: pos | 0, letter: letter });
+    }
+    return out;
+  }
+
+  function greenPositions(history) {
+    const known = new Array(WORD_LEN).fill(false);
+    if (!history) return known;
+    for (let h = 0; h < history.length; h++) {
+      const marks = history[h] && history[h].marks;
+      if (!marks) continue;
+      for (let i = 0; i < WORD_LEN; i++) {
+        if (marks[i] === EXACT) known[i] = true;
+      }
+    }
+    return known;
+  }
+
+  function unrevealedPositions(game) {
+    const known = greenPositions(game && game.history);
+    const hints = cloneHints(game && game.hints);
+    for (let i = 0; i < hints.length; i++) known[hints[i].pos] = true;
+    const open = [];
+    for (let i = 0; i < WORD_LEN; i++) if (!known[i]) open.push(i);
+    return open;
+  }
+
+  function hintAt(game, pos) {
+    const hints = cloneHints(game && game.hints);
+    for (let i = 0; i < hints.length; i++) {
+      if (hints[i].pos === pos) return hints[i];
+    }
+    return null;
+  }
+
+  function applyHint(game, rng) {
+    if (!game || game.status !== "playing") {
+      return { ok: false, reason: "done", game: game };
+    }
+    const open = unrevealedPositions(game);
+    if (!open.length) {
+      return { ok: false, reason: "complete", game: game };
+    }
+    if ((game.hintsRemaining || 0) <= 0) {
+      return { ok: false, reason: "locked", game: game };
+    }
+    const rand = typeof rng === "function" ? rng : Math.random;
+    const pos = open[Math.min(open.length - 1, Math.floor(rand() * open.length))];
+    const letter = normalize(game.answer)[pos];
+    if (!game.hints) game.hints = [];
+    game.hints.push({ pos: pos, letter: letter });
+    game.hintsRemaining = Math.max(0, (game.hintsRemaining || 0) - 1);
+    game.message = "";
+    return { ok: true, reason: "hint", pos: pos, letter: letter, game: game };
   }
 
   function emptyBucket() {
@@ -306,6 +390,8 @@
       status: "playing",
       hardMode: !!opts.hardMode,
       message: "",
+      hintsRemaining: 1,
+      hints: [],
     };
   }
 
@@ -341,7 +427,7 @@
       return { ok: false, reason: "invalid", game: game };
     }
     if (game.hardMode) {
-      const err = hardModeError(guess, game.history);
+      const err = hardModeError(guess, game.history, game.hints);
       if (err) {
         game.message = err;
         return { ok: false, reason: "hard", game: game };
@@ -366,6 +452,8 @@
       history: game.history,
       status: game.status,
       hardMode: !!game.hardMode,
+      hintsRemaining: Math.max(0, game.hintsRemaining == null ? 1 : game.hintsRemaining | 0),
+      hints: cloneHints(game.hints),
     };
   }
 
@@ -378,6 +466,10 @@
     }) : [];
     game.status = raw.status === "won" || raw.status === "lost" ? raw.status : "playing";
     game.hardMode = !!raw.hardMode;
+    game.hints = cloneHints(raw.hints);
+    game.hintsRemaining = raw.hintsRemaining == null
+      ? Math.max(0, 1 - game.hints.length)
+      : Math.max(0, raw.hintsRemaining | 0);
     return game;
   }
 
@@ -401,6 +493,11 @@
     isWin: isWin,
     hardModeError: hardModeError,
     keyboardMarks: keyboardMarks,
+    cloneHints: cloneHints,
+    greenPositions: greenPositions,
+    unrevealedPositions: unrevealedPositions,
+    hintAt: hintAt,
+    applyHint: applyHint,
     emptyStats: emptyStats,
     cloneStats: cloneStats,
     winPercent: winPercent,

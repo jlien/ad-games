@@ -1,8 +1,9 @@
-/* Lexi UI: board, keyboard, modes, stats, audio, persistence. */
+/* Lexi UI: board, keyboard, modes, stats, audio, persistence, hints. */
 (function () {
   "use strict";
 
   const Core = window.LexiCore;
+  const Hints = window.LexiHints;
   const Words = window.LexiWords;
   const SAVE_KEY = "lexi-save-v1";
   const STATS_KEY = "lexi-stats-v1";
@@ -14,6 +15,12 @@
   const boardEl = document.getElementById("board");
   const keyboardEl = document.getElementById("keyboard");
   const statusEl = document.getElementById("status");
+  const hintBtn = document.getElementById("hint");
+  const hintBanner = document.getElementById("hint-banner");
+  const toastEl = document.getElementById("toast");
+  const hintsModal = document.getElementById("hints-modal");
+  const hintsCopy = document.getElementById("hints-copy");
+  const hintsNote = document.getElementById("hints-note");
   const muteBtn = document.getElementById("mute");
   const dailyTab = document.getElementById("mode-daily");
   const unlimitedTab = document.getElementById("mode-unlimited");
@@ -26,6 +33,7 @@
   let muted = !!prefs.muted;
   let audioCtx = null;
   let countdownTimer = 0;
+  let toastTimer = 0;
   let statsTab = "daily";
 
   function loadJSON(key, fallback) {
@@ -185,6 +193,39 @@
     statusEl.className = "status" + (kind ? " " + kind : "");
   }
 
+  function renderHintHud() {
+    const game = currentGame();
+    const left = Hints.remaining(game);
+    hintBtn.textContent = "Hint (" + left + ")";
+    const over = !game || game.status !== "playing";
+    hintBtn.disabled = over;
+    hintBtn.setAttribute("aria-disabled", over ? "true" : "false");
+    hintBtn.setAttribute("aria-label", over ? "Hints unavailable" : "Hint, " + left + " remaining");
+  }
+
+  function renderHintBanner() {
+    const game = currentGame();
+    const hints = game && game.status === "playing" ? Core.cloneHints(game.hints) : [];
+    if (!hints.length) {
+      hintBanner.textContent = "";
+      hintBanner.classList.add("hidden");
+      return;
+    }
+    hintBanner.textContent = hints.map(function (hint) {
+      return "Hint: Position " + (hint.pos + 1) + " is " + hint.letter;
+    }).join(" · ");
+    hintBanner.classList.remove("hidden");
+  }
+
+  function showToast(text) {
+    toastEl.textContent = text || "";
+    toastEl.classList.remove("hidden");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.add("hidden");
+    }, 1800);
+  }
+
   function renderBoard() {
     const game = currentGame();
     boardEl.innerHTML = "";
@@ -194,6 +235,7 @@
       row.dataset.row = String(r);
       const done = game.history[r];
       const typing = r === game.history.length ? game.current : "";
+      const active = r === game.history.length && game.status === "playing";
       for (let c = 0; c < Core.WORD_LEN; c++) {
         const tile = document.createElement("div");
         tile.className = "tile";
@@ -204,6 +246,13 @@
         } else if (typing[c]) {
           tile.textContent = typing[c];
           tile.classList.add("filled");
+        } else if (active) {
+          const hinted = Core.hintAt(game, c);
+          if (hinted) {
+            tile.textContent = hinted.letter;
+            tile.classList.add("hinted");
+            tile.setAttribute("aria-label", "Hinted letter " + hinted.letter);
+          }
         }
         row.appendChild(tile);
       }
@@ -212,7 +261,8 @@
   }
 
   function renderKeyboard() {
-    const marks = Core.keyboardMarks(currentGame().history);
+    const game = currentGame();
+    const marks = Core.keyboardMarks(game.history, game.hints);
     keyboardEl.innerHTML = "";
     KEY_ROWS.forEach(function (letters, idx) {
       const row = document.createElement("div");
@@ -264,6 +314,8 @@
 
   function render() {
     applyChrome();
+    renderHintHud();
+    renderHintBanner();
     renderBoard();
     renderKeyboard();
     renderStatus();
@@ -312,6 +364,8 @@
     } else {
       sfx("lose");
     }
+    renderHintHud();
+    renderHintBanner();
     renderKeyboard();
     renderStatus();
     setTimeout(function () { openStats(); }, 700);
@@ -336,6 +390,7 @@
       revealing = false;
       if (game.status !== "playing") finishRound(game);
       else {
+        renderHintBanner();
         renderKeyboard();
         renderStatus();
       }
@@ -381,6 +436,34 @@
     persist();
     render();
     tickCountdown();
+  }
+
+  function openOutOfHints() {
+    const copy = Hints.outOfHintsCopy();
+    hintsCopy.textContent = copy.body;
+    hintsNote.textContent = copy.note;
+    openModal("hints-modal");
+  }
+
+  function useHint() {
+    const game = currentGame();
+    if (!game || revealing || game.status !== "playing") return;
+    if (!Hints.canGrant(game)) {
+      openOutOfHints();
+      return;
+    }
+    const result = Core.applyHint(game);
+    if (!result.ok) {
+      if (result.reason === "complete") {
+        showToast("All letter positions are already revealed");
+      } else if (result.reason === "locked") {
+        openOutOfHints();
+      }
+      return;
+    }
+    sfx("flip");
+    persist();
+    render();
   }
 
   function openModal(id) {
@@ -507,6 +590,10 @@
       }
       setMode("unlimited");
     });
+    hintBtn.addEventListener("click", function () {
+      unlockAudio();
+      useHint();
+    });
     document.getElementById("help-btn").addEventListener("click", function () { openModal("help-modal"); });
     document.getElementById("help-close").addEventListener("click", function () {
       closeModal("help-modal");
@@ -516,6 +603,7 @@
     document.getElementById("stats-close").addEventListener("click", function () { closeModal("stats-modal"); });
     document.getElementById("settings-btn").addEventListener("click", function () { openModal("settings-modal"); });
     document.getElementById("settings-close").addEventListener("click", function () { closeModal("settings-modal"); });
+    document.getElementById("hints-close").addEventListener("click", function () { closeModal("hints-modal"); });
     document.getElementById("stats-daily").addEventListener("click", function () { statsTab = "daily"; renderStats(); });
     document.getElementById("stats-unlimited").addEventListener("click", function () { statsTab = "unlimited"; renderStats(); });
     document.getElementById("share-btn").addEventListener("click", shareResult);
@@ -538,7 +626,7 @@
       applyChrome();
       if (!muted) unlockAudio();
     });
-    ["help-modal", "stats-modal", "settings-modal"].forEach(function (id) {
+    ["help-modal", "stats-modal", "settings-modal", "hints-modal"].forEach(function (id) {
       document.getElementById(id).addEventListener("click", function (e) {
         if (e.target.id === id) closeModal(id);
       });
@@ -553,6 +641,9 @@
   }
 
   function boot() {
+    const copy = Hints.outOfHintsCopy();
+    hintsCopy.textContent = copy.body;
+    hintsNote.textContent = copy.note;
     restore();
     bind();
     render();
@@ -568,6 +659,7 @@
     onKey: onKey,
     render: render,
     startUnlimited: function () { startUnlimited(true); persist(); render(); },
+    useHint: useHint,
   };
 
   boot();

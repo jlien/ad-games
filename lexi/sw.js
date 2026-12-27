@@ -1,5 +1,5 @@
 /* Lexi service worker — prefix-isolated offline cache. */
-const CACHE = "lexi-v1";
+const CACHE = "lexi-v2";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const PRECACHE = [
   "./sw.js",
   "./css/style.css",
   "./js/core.js",
+  "./js/hints.js",
   "./js/words.js",
   "./js/app.js",
   "./icon.svg",

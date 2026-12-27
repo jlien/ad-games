@@ -35,6 +35,12 @@
       <button class="tab" id="mode-unlimited" type="button" role="tab" aria-selected="false">Unlimited</button>
     </div>
 
+    <div class="hud">
+      <button class="btn hint-btn" id="hint" type="button">Hint (1)</button>
+    </div>
+
+    <div class="hint-banner hidden" id="hint-banner" aria-live="polite"></div>
+
     <div class="status" id="status" aria-live="polite">Guess the 5-letter word</div>
 
     <div class="board-wrap">
@@ -62,7 +68,7 @@
           <p class="help">Dark tiles are letters that are not in the word.</p>
         </div>
       </div>
-      <p class="help">Daily uses your local calendar date and works offline. Unlimited deals a fresh word after every round.</p>
+      <p class="help">Daily uses your local calendar date and works offline. Unlimited deals a fresh word after every round. Each game includes 1 free hint.</p>
       <button class="btn primary" id="help-close" type="button">Play</button>
     </div>
   </div>
@@ -89,6 +95,17 @@
     </div>
   </div>
 
+  <div class="modal hidden" id="hints-modal" role="dialog" aria-modal="true" aria-labelledby="hints-title">
+    <div class="card">
+      <h2 id="hints-title">Out of free hints</h2>
+      <p id="hints-copy">You've used your free hint for this game. Each new game includes 1 free hint.</p>
+      <p class="muted-note" id="hints-note">Extra hints are not available yet.</p>
+      <button class="btn primary" id="hints-close" type="button">OK</button>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
   <div class="modal hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="card">
       <h2 id="settings-title">Settings</h2>
@@ -109,6 +126,7 @@
   </div>
 
   <script src="./js/core.js"></script>
+  <script src="./js/hints.js"></script>
   <script src="./js/words.js"></script>
   <script src="./js/app.js"></script>
   <script>
