@@ -30,7 +30,7 @@
   .sub { margin: 12px auto 0; max-width: 34ch; color: var(--muted); font-size: 17px; }
   .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
   @media (min-width: 760px) { .grid { grid-template-columns: repeat(2, 1fr); gap: 20px; } header { margin-bottom: 40px; } }
-  @media (min-width: 1100px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+  @media (min-width: 1100px) { .grid { grid-template-columns: repeat(3, 1fr); } }
   a.card {
     display: flex; align-items: center; gap: 16px; text-decoration: none; color: inherit;
     padding: 16px; border-radius: 22px; border: 1px solid var(--line);
@@ -60,7 +60,7 @@
   <header>
     <div class="badge">Arcade Collection</div>
     <h1>Ad Games</h1>
-    <p class="sub">Four original browser games. Tap one to play — works on iPhone and desktop, installs to your Home Screen, and stays playable offline.</p>
+    <p class="sub">Five original browser games. Tap one to play — works on iPhone and desktop, installs to your Home Screen, and stays playable offline.</p>
   </header>
   <section class="grid" aria-label="Games">
     <a class="card" href="./chess/" style="--accent:#e7c27d">
@@ -96,6 +96,15 @@
         <h2>Sudoku</h2>
         <p>Classic 9×9 puzzles. Long-press or double-tap a square to pencil notes.</p>
         <div class="tags"><span class="tag">Puzzle</span><span class="tag">4 difficulties</span></div>
+      </div>
+      <span class="play">Play ›</span>
+    </a>
+    <a class="card" href="./letterlock/" style="--accent:#2dd4bf">
+      <img class="icon" src="./letterlock/icon-192.png" alt="Letterlock icon" width="96" height="96">
+      <div class="body">
+        <h2>Letterlock</h2>
+        <p>Crack the 5-letter lock in six guesses. Daily puzzle plus unlimited offline play.</p>
+        <div class="tags"><span class="tag">Word puzzle</span><span class="tag">Daily + Unlimited</span></div>
       </div>
       <span class="play">Play ›</span>
     </a>
