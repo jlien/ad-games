@@ -168,6 +168,92 @@ h1 {
 
 .hint-banner.hidden { display: none; }
 
+.def-banner {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  background: #151524;
+  border: 1px solid #2dd4bf55;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.def-banner.hidden { display: none; }
+
+.def-banner .def-word {
+  display: block;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #99f6e4;
+}
+
+.def-banner .def-pos {
+  display: inline;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+  margin-right: 6px;
+}
+
+.def-banner .def-text {
+  display: inline;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.def-card {
+  background: #0f766e22;
+  border: 1px solid #2dd4bf44;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  text-align: left;
+}
+
+.def-card.hidden { display: none; }
+
+.def-kicker {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.def-card .def-word {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.def-card .def-pos {
+  color: #99f6e4;
+  font-size: 13px;
+  font-style: italic;
+  margin: 2px 0 6px;
+}
+
+.def-card .def-text {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 0;
+}
+
+html.contrast .def-banner,
+html.contrast .def-card {
+  border-color: #fb923c66;
+}
+
+html.contrast .def-banner .def-word,
+html.contrast .def-card .def-pos {
+  color: #fdba74;
+}
+
 .status {
   min-height: 22px;
   text-align: center;
