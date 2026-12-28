@@ -1,71 +1,35 @@
-/* Muster Lane service worker — prefix-isolated offline cache. */
-const CACHE = "muster-lane-v6";
-const PRECACHE = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./sw.js",
-  "./assets/index-BL0W3s-z.js",
-  "./assets/index-DPSUrWkr.css",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./apple-touch-icon.png",
-];
+const CACHE = "muster-lane-v7";
+const PRECACHE = ["./","./apple-touch-icon.png","./assets/index-BeGNqu93.css","./assets/index-zbDfMyUd.js","./icon-192.png","./icon-512.png","./index.html","./manifest.json","./sw.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()),
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key.startsWith("muster-lane-") && key !== CACHE).map((key) => caches.delete(key)))
-    ).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(
+      keys.filter((key) => key.startsWith("muster-lane-") && key !== CACHE).map((key) => caches.delete(key)),
+    )).then(() => self.clients.claim()),
   );
 });
 
-function isMedia(url) {
-  return /\.(?:png|jpe?g|webp|gif|svg|ico|wav|mp3)$/i.test(url.pathname);
+function isImage(url) {
+  return /\.(png|jpe?g|webp|gif|svg|ico)$/i.test(url.pathname);
 }
 
-async function cachePut(req, res) {
-  if (!res || !res.ok) return;
-  const cache = await caches.open(CACHE);
-  await cache.put(req, res.clone());
-}
-
-async function cacheMatch(req) {
-  const cache = await caches.open(CACHE);
-  const direct = await cache.match(req, { ignoreSearch: true });
-  if (direct) return direct;
-  if (req.mode === "navigate") {
-    return (await cache.match("./index.html")) || (await cache.match("./"));
-  }
-  return undefined;
-}
-
-async function networkFirst(req) {
-  try {
-    const res = req.mode === "navigate"
-      ? await fetch(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "follow" })
-      : await fetch(req, { cache: "no-cache" });
-    if (res && res.ok) await cachePut(req, res);
-    return res;
-  } catch (err) {
-    const cached = await cacheMatch(req);
-    if (cached) return cached;
-    throw err;
-  }
-}
-
-async function cacheFirst(req) {
-  const cached = await caches.open(CACHE).then((cache) => cache.match(req, { ignoreSearch: true }));
-  if (cached) return cached;
-  const res = await fetch(req);
-  if (res && res.ok) await cachePut(req, res);
-  return res;
+function isNetworkFirst(url) {
+  const path = url.pathname;
+  return (
+    path.endsWith("/") ||
+    path.endsWith(".html") ||
+    path.endsWith(".js") ||
+    path.endsWith(".css") ||
+    path.endsWith(".json") ||
+    path.endsWith("manifest.json") ||
+    path.endsWith("sw.js")
+  );
 }
 
 self.addEventListener("fetch", (event) => {
@@ -73,9 +37,32 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (isMedia(url)) {
-    event.respondWith(cacheFirst(req));
+
+  if (isImage(url) && !isNetworkFirst(url)) {
+    event.respondWith(
+      caches.match(req).then((hit) => {
+        if (hit) return hit;
+        return fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        });
+      }),
+    );
     return;
   }
-  event.respondWith(networkFirst(req));
+
+  event.respondWith(
+    fetch(req, { cache: "no-cache" })
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((hit) => hit || caches.match("./index.html") || caches.match("./"))),
+  );
 });
