@@ -472,6 +472,12 @@ window.RevlineApp = {
     return frameTimes.reduce(function (a, b) { return a + b; }, 0) / frameTimes.length;
   },
   renderGarage: renderGarage,
+  projectCarNdc: function () {
+    if (!run) return null;
+    const v = view.projectCarNdc(run);
+    return v ? { x: v.x, y: v.y, z: v.z } : null;
+  },
+  getTargetX: function () { return targetX; },
 };
 
 window.addEventListener("resize", function () { view.resize(); });
