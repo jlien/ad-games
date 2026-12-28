@@ -43,11 +43,16 @@ html, body {
 }
 .topbar a, .topbar button, .panel, .hud, .sheet, .play-ui { pointer-events: auto; }
 .brand {
-  color: var(--muted);
+  color: #e2e8f0;
   text-decoration: none;
   font-size: 13px;
+  background: #0b0d12d9;
+  border: 1px solid #ffffff2e;
+  border-radius: 16px;
+  padding: 6px 12px 7px;
+  box-shadow: 0 6px 18px #0006;
 }
-.brand strong { color: var(--text); display: block; font-size: 20px; letter-spacing: -0.03em; }
+.brand strong { color: #fff; display: block; font-size: 20px; letter-spacing: -0.03em; }
 #mute, button, .stage-grid button, .chip {
   border: 1px solid var(--line);
   background: #ffffff12;

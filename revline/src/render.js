@@ -53,6 +53,7 @@ export function createRenderer(canvas) {
   let carKey = "";
   let terrainMesh = null;
   let roadMesh = null;
+  let skirtMesh = null;
   let rampGroup = new THREE.Group();
   let props = new THREE.Group();
   let objects = new THREE.Group();
@@ -121,8 +122,11 @@ export function createRenderer(canvas) {
         "  float sun = pow(max(dot(n, sunDir), 0.0), 280.0);",
         "  float glow = pow(max(dot(n, sunDir), 0.0), 8.0);",
         "  col += sunColor * sun * 1.8 + sunColor * glow * 0.18;",
-        "  float clouds = smoothstep(0.42, 0.78, sin(n.x * 8.0 + n.z * 5.0) * 0.5 + 0.5) * smoothstep(0.08, 0.35, n.y) * (1.0 - night);",
-        "  col = mix(col, vec3(0.92, 0.94, 0.97), clouds * 0.28);",
+        "  float c1 = smoothstep(0.22, 0.0, length(n.xz - vec2(0.18, 0.42)));",
+        "  float c2 = smoothstep(0.18, 0.0, length(n.xz - vec2(-0.32, 0.28)));",
+        "  float c3 = smoothstep(0.26, 0.0, length(n.xz - vec2(0.05, -0.36)));",
+        "  float clouds = (c1 + c2 * 0.8 + c3 * 0.7) * smoothstep(0.08, 0.32, n.y) * (1.0 - night);",
+        "  col = mix(col, vec3(0.94, 0.96, 0.98), clamp(clouds, 0.0, 1.0) * 0.42);",
         "  gl_FragColor = vec4(col, 1.0);",
         "}",
       ].join("\n"),
@@ -141,7 +145,7 @@ export function createRenderer(canvas) {
 
   function applyBiome(phys, biome) {
     scene.background = new THREE.Color(phys.sky);
-    scene.fog = new THREE.Fog(phys.fog, 42, 132);
+    scene.fog = new THREE.Fog(phys.fog, 36, 118);
     hemi.color.setHex(phys.sky);
     hemi.groundColor.setHex(phys.ground);
     sun.color.setHex(phys.sun);
@@ -151,22 +155,40 @@ export function createRenderer(canvas) {
     renderer.toneMappingExposure = biome === "metro" ? 1.18 : biome === "lunar" ? 1.02 : 1.08;
   }
 
-  function buildRidges(track) {
-    if (ridges) {
-      world.remove(ridges);
-      ridges.geometry.dispose();
-    }
-    const phys = track.phys;
-    const geo = new THREE.PlaneGeometry(220, 28, 40, 1);
+  function makeRidgeLayer(track, width, height, z, color, yBase, amp) {
+    const geo = new THREE.PlaneGeometry(width, height, 64, 1);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
-      if (y > 0) pos.setY(i, 6 + Math.abs(Math.sin(x * 0.07 + track.seed)) * 10 + Math.abs(Math.cos(x * 0.13)) * 5);
+      if (y > 0) {
+        const wave = 0.55 + 0.45 * Math.sin(x * 0.045 + track.seed * 0.01);
+        const soft = 0.5 + 0.5 * Math.cos(x * 0.09 + 1.7);
+        pos.setY(i, yBase + wave * amp + soft * amp * 0.35);
+      }
     }
     geo.computeVertexNormals();
-    ridges = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: phys.ground, fog: true }));
-    ridges.position.set(0, 8, viewZ(track.length * 0.55) - 90);
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshLambertMaterial({ color: color, fog: true, transparent: true, opacity: 0.92 }),
+    );
+    mesh.position.set(0, 6, z);
+    return mesh;
+  }
+
+  function buildRidges(track) {
+    if (ridges) {
+      world.remove(ridges);
+      ridges.traverse(function (node) {
+        if (node.geometry) node.geometry.dispose();
+      });
+    }
+    const phys = track.phys;
+    ridges = new THREE.Group();
+    const far = viewZ(track.length * 0.55) - 110;
+    ridges.add(makeRidgeLayer(track, 260, 34, far - 18, phys.haze || phys.fog, 4, 9));
+    ridges.add(makeRidgeLayer(track, 240, 30, far, phys.ground, 5, 12));
+    ridges.add(makeRidgeLayer(track, 220, 26, far + 16, phys.shoulder || phys.ground, 4, 8));
     world.add(ridges);
   }
 
@@ -179,13 +201,17 @@ export function createRenderer(canvas) {
       world.remove(roadMesh);
       roadMesh.geometry.dispose();
     }
+    if (skirtMesh) {
+      world.remove(skirtMesh);
+      skirtMesh.geometry.dispose();
+    }
     const phys = track.phys;
     const z0 = -8;
     const z1 = track.length + 10;
-    const x0 = -22;
-    const x1 = 22;
-    const segZ = 160;
-    const segX = 28;
+    const x0 = -36;
+    const x1 = 36;
+    const segZ = 180;
+    const segX = 40;
     const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, segX, segZ);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
@@ -197,9 +223,17 @@ export function createRenderer(canvas) {
       if (gap) y = (gap.rim || y) - 9.5 - Math.abs(x) * 0.04;
       const ramp = Terrain.rampAt(track, zPhys);
       if (ramp && Math.abs(x - ramp.x) <= Terrain.RAMP_HALF + 0.2) y += Terrain.rampLift(track, zPhys);
-      const hill = Math.max(0, Math.abs(x) - 6.2) * 0.18;
+      const ax = Math.abs(x);
+      const edge = Math.min(1, Math.max(0, (ax - 5.15) / 7.4));
+      const ease = edge * edge * (3 - 2 * edge);
+      const hill = ease * (1.35 + 0.28 * Math.sin(zPhys * 0.065 + x * 0.2));
       pos.setXYZ(i, x, y + hill, viewZ(zPhys));
     }
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      uv.setXY(i, (pos.getX(i) - x0) / (x1 - x0), (pos.getZ(i) - viewZ(z1)) / (viewZ(z0) - viewZ(z1)));
+    }
+    uv.needsUpdate = true;
     geo.computeVertexNormals();
     const tMaps = maps.terrains[track.biome] || maps.terrains.foothills;
     terrainMesh = new THREE.Mesh(
@@ -216,6 +250,15 @@ export function createRenderer(canvas) {
     );
     terrainMesh.receiveShadow = true;
     world.add(terrainMesh);
+
+    skirtMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(90, 28),
+      new THREE.MeshStandardMaterial({ map: tMaps.map, roughness: 0.95, color: 0xffffff }),
+    );
+    skirtMesh.rotation.x = -Math.PI / 2;
+    skirtMesh.position.set(0, Terrain.baseHeight(phys, track.phase, track.length * 0.45) - 1.8, viewZ(track.length * 0.45));
+    skirtMesh.receiveShadow = true;
+    world.add(skirtMesh);
 
     const roadGeo = new THREE.PlaneGeometry(Terrain.ROAD_HALF * 2, z1 - z0, 8, segZ);
     roadGeo.rotateX(-Math.PI / 2);
@@ -266,22 +309,78 @@ export function createRenderer(canvas) {
     });
   }
 
+  function deformSphere(geo, amount, seed) {
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const n = Math.sin(x * 3.1 + seed) * Math.cos(y * 2.7 + seed * 0.6) * Math.sin(z * 2.4);
+      const s = 1 + n * amount;
+      pos.setXYZ(i, x * s, y * s, z * s);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function makeBoulder(radius, seed, color, map) {
+    const geo = deformSphere(new THREE.IcosahedronGeometry(radius, 2), 0.16, seed);
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({
+        color: color,
+        map: map || null,
+        roughness: 0.92,
+        metalness: 0.04,
+        flatShading: false,
+        bumpMap: maps.terrains.foothills.bump,
+        bumpScale: 0.12,
+      }),
+    );
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
   function makeTree(kind) {
     const g = new THREE.Group();
+    const bark = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.92 });
     if (kind === "pine") {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0x5b3a22, roughness: 0.9 }));
-      trunk.position.y = 0.55;
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.6, 7), new THREE.MeshStandardMaterial({ color: 0x1f4d38, roughness: 0.8 }));
-      crown.position.y = 2.0;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 1.35, 10), bark);
+      trunk.position.y = 0.68;
+      trunk.rotation.z = 0.04;
       g.add(trunk);
-      g.add(crown);
+      const greens = [0x1b4332, 0x245c40, 0x2d6a4f];
+      for (let i = 0; i < 4; i++) {
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(1.05 - i * 0.18, 1.15, 12),
+          new THREE.MeshStandardMaterial({ color: greens[i % 3], roughness: 0.78 }),
+        );
+        cone.position.set((i % 2 ? 0.06 : -0.05), 1.15 + i * 0.55, (i % 2 ? -0.04 : 0.05));
+        g.add(cone);
+      }
     } else {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.9 }));
-      trunk.position.y = 0.65;
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(1.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0x2f7d3a, roughness: 0.75 }));
-      crown.position.y = 1.9;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 1.45, 10), bark);
+      trunk.position.y = 0.72;
+      trunk.rotation.z = -0.05;
       g.add(trunk);
-      g.add(crown);
+      const greens = [0x2f7d3a, 0x3f8f46, 0x276b34, 0x4c9a4a];
+      const clusters = [
+        [0, 1.95, 0, 1.15],
+        [0.55, 1.72, 0.22, 0.78],
+        [-0.5, 1.78, -0.2, 0.74],
+        [0.18, 2.38, -0.28, 0.7],
+        [-0.22, 2.3, 0.34, 0.66],
+        [0.08, 1.55, 0.4, 0.58],
+      ];
+      clusters.forEach(function (c, i) {
+        const crown = new THREE.Mesh(
+          deformSphere(new THREE.SphereGeometry(c[3], 10, 8), 0.12, i + 1.7),
+          new THREE.MeshStandardMaterial({ color: greens[i % greens.length], roughness: 0.74 }),
+        );
+        crown.position.set(c[0], c[1], c[2]);
+        g.add(crown);
+      });
     }
     g.traverse(function (n) {
       if (n.isMesh) {
@@ -335,13 +434,9 @@ export function createRenderer(canvas) {
       const x = side * (8.2 + rng() * 8);
       const y = Terrain.baseHeight(phys, track.phase, z);
       if (track.biome === "canyon") {
-        const mesa = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(1.6 + rng() * 1.4),
-          new THREE.MeshStandardMaterial({ color: 0x9a3f24, roughness: 0.88, map: maps.terrains.canyon.map }),
-        );
-        mesa.position.set(x, y + 1.4, viewZ(z));
-        mesa.scale.set(1.2, 1.6 + rng(), 1.1);
-        mesa.castShadow = true;
+        const mesa = makeBoulder(1.5 + rng() * 1.2, z, 0x9a3f24, maps.terrains.canyon.map);
+        mesa.position.set(x, y + 1.3, viewZ(z));
+        mesa.scale.set(1.25, 1.55 + rng() * 0.5, 1.15);
         props.add(mesa);
         if (rng() > 0.72) {
           const arch = new THREE.Mesh(
@@ -380,19 +475,12 @@ export function createRenderer(canvas) {
           props.add(arch);
         }
       } else if (track.biome === "lunar") {
-        const rock = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.6 + rng() * 0.9),
-          new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.95, map: maps.terrains.lunar.map }),
-        );
-        rock.position.set(x, y + 0.3, viewZ(z));
-        rock.castShadow = true;
+        const rock = makeBoulder(0.55 + rng() * 0.7, z, 0x9ca3af, maps.terrains.lunar.map);
+        rock.position.set(x, y + 0.28, viewZ(z));
         props.add(rock);
       } else if (track.biome === "foothills" && rng() > 0.55) {
-        const boulder = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.45 + rng() * 0.4),
-          new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 }),
-        );
-        boulder.position.set(side * (6.6 + rng() * 2), y + 0.25, viewZ(z));
+        const boulder = makeBoulder(0.42 + rng() * 0.32, z, 0x78716c, maps.terrains.foothills.map);
+        boulder.position.set(side * (6.6 + rng() * 2), y + 0.22, viewZ(z));
         props.add(boulder);
       }
 
@@ -441,35 +529,97 @@ export function createRenderer(canvas) {
     );
   }
 
+  function roundedBox(w, h, d, radius, material) {
+    const shape = new THREE.Shape();
+    const x = w * 0.5 - radius;
+    const y = h * 0.5 - radius;
+    shape.moveTo(-x, -h * 0.5);
+    shape.lineTo(x, -h * 0.5);
+    shape.quadraticCurveTo(w * 0.5, -h * 0.5, w * 0.5, -y);
+    shape.lineTo(w * 0.5, y);
+    shape.quadraticCurveTo(w * 0.5, h * 0.5, x, h * 0.5);
+    shape.lineTo(-x, h * 0.5);
+    shape.quadraticCurveTo(-w * 0.5, h * 0.5, -w * 0.5, y);
+    shape.lineTo(-w * 0.5, -y);
+    shape.quadraticCurveTo(-w * 0.5, -h * 0.5, -x, -h * 0.5);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: d,
+      bevelEnabled: true,
+      bevelThickness: 0.04,
+      bevelSize: 0.035,
+      bevelSegments: 4,
+      curveSegments: 10,
+    });
+    geo.translate(0, 0, -d * 0.5);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, material);
+  }
+
   function makeHazard(obj) {
     if (obj.type === "smash") {
       if (obj.kind === "cone") {
-        return new THREE.Mesh(
-          new THREE.ConeGeometry(0.38, 0.8, 10),
-          new THREE.MeshStandardMaterial({ map: maps.cone, roughness: 0.55 }),
+        const g = new THREE.Group();
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(0.34, 0.78, 16),
+          new THREE.MeshStandardMaterial({ map: maps.cone, roughness: 0.5 }),
         );
+        cone.position.y = 0.08;
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.4, 0.42, 0.08, 16),
+          new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 }),
+        );
+        base.position.y = -0.32;
+        g.add(cone);
+        g.add(base);
+        return g;
       }
       if (obj.kind === "barrel") {
-        return new THREE.Mesh(
-          new THREE.CylinderGeometry(0.38, 0.38, 0.8, 12),
-          new THREE.MeshStandardMaterial({ map: maps.drum, metalness: 0.55, roughness: 0.4 }),
+        const g = new THREE.Group();
+        const drum = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.36, 0.36, 0.78, 18),
+          new THREE.MeshStandardMaterial({ map: maps.drum, metalness: 0.55, roughness: 0.38 }),
         );
+        const rimT = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 8, 18), new THREE.MeshStandardMaterial({ color: 0x9a3412, metalness: 0.6, roughness: 0.35 }));
+        const rimB = rimT.clone();
+        rimT.rotation.x = Math.PI / 2;
+        rimB.rotation.x = Math.PI / 2;
+        rimT.position.y = 0.32;
+        rimB.position.y = -0.32;
+        g.add(drum);
+        g.add(rimT);
+        g.add(rimB);
+        return g;
       }
-      return new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, 0.8, 0.8),
-        new THREE.MeshStandardMaterial({ map: maps.wood, roughness: 0.78 }),
-      );
+      return roundedBox(0.82, 0.82, 0.82, 0.1, new THREE.MeshStandardMaterial({ map: maps.wood, roughness: 0.76 }));
     }
     if (obj.kind === "boulder") {
-      return new THREE.Mesh(new THREE.DodecahedronGeometry(0.7), new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.92 }));
+      return makeBoulder(0.68, obj.z || 1, 0x78716c, maps.terrains.foothills.map);
     }
     if (obj.kind === "spikes") {
-      return new THREE.Mesh(new THREE.ConeGeometry(0.7, 0.5, 5), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.6, roughness: 0.3 }));
+      return new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.48, 10), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.55, roughness: 0.28 }));
     }
     if (obj.kind === "rust") {
-      return new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 0.3), new THREE.MeshStandardMaterial({ map: maps.drum, metalness: 0.4, roughness: 0.55 }));
+      return roundedBox(1.55, 1.4, 0.28, 0.08, new THREE.MeshStandardMaterial({ map: maps.drum, metalness: 0.4, roughness: 0.55 }));
     }
-    return new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.5), new THREE.MeshStandardMaterial({ map: maps.concrete, roughness: 0.86 }));
+    const barrier = new THREE.Shape();
+    barrier.moveTo(-0.78, -0.5);
+    barrier.lineTo(0.78, -0.5);
+    barrier.quadraticCurveTo(0.82, -0.2, 0.62, 0.05);
+    barrier.lineTo(0.42, 0.52);
+    barrier.quadraticCurveTo(0, 0.62, -0.42, 0.52);
+    barrier.lineTo(-0.62, 0.05);
+    barrier.quadraticCurveTo(-0.82, -0.2, -0.78, -0.5);
+    const geo = new THREE.ExtrudeGeometry(barrier, {
+      depth: 0.46,
+      bevelEnabled: true,
+      bevelThickness: 0.04,
+      bevelSize: 0.03,
+      bevelSegments: 4,
+      curveSegments: 10,
+    });
+    geo.translate(0, 0, -0.23);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: maps.concrete, roughness: 0.84 }));
   }
 
   function buildObjects(run) {
@@ -593,6 +743,7 @@ export function createRenderer(canvas) {
     scene.environment = roomEnv;
     if (terrainMesh) terrainMesh.visible = false;
     if (roadMesh) roadMesh.visible = false;
+    if (skirtMesh) skirtMesh.visible = false;
     rampGroup.visible = false;
     props.visible = false;
     objects.visible = false;
@@ -605,17 +756,18 @@ export function createRenderer(canvas) {
     car.position.set(0, 0.2, 0);
     car.userData.heading.rotation.set(0, garageSpin, 0);
     car.userData.attitude.rotation.set(0, 0, 0);
-    camera.fov = 50;
+    camera.fov = 48;
     camera.updateProjectionMatrix();
-    camera.position.set(3.6, 1.7, 5.8);
+    camera.position.set(4.1, 1.85, 6.3);
     camera.up.set(0, 1, 0);
-    camera.lookAt(0, -1.35, 0);
+    camera.lookAt(0, -0.85, 0);
     if (sky) sky.position.copy(camera.position);
     sun.position.set(8, 12, 6);
     sun.target.position.set(0, 0, 0);
     renderer.render(scene, camera);
     if (terrainMesh) terrainMesh.visible = true;
     if (roadMesh) roadMesh.visible = true;
+    if (skirtMesh) skirtMesh.visible = true;
     rampGroup.visible = true;
     props.visible = true;
     objects.visible = true;
