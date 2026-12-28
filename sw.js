@@ -1,10 +1,10 @@
 /* Ad Games collection service worker.
  * Scope is the collection root (./). Game folders register their own workers
- * at /chess/, /tidebloom/, /musterlane/, /sudoku/, and /lexi/. Browsers
+ * at /chess/, /tidebloom/, /musterlane/, /sudoku/, /lexi/, and /revline/. Browsers
  * give the longest matching scope control, so a game page is owned by that
  * game's worker once it has registered. This worker only caches the landing
  * page and the icons that page loads, and it never deletes another game's caches. */
-const CACHE = "ad-games-root-v3";
+const CACHE = "ad-games-root-v4";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -17,6 +17,7 @@ const PRECACHE = [
   "./sudoku/icon.svg",
   "./lexi/icon-192.png",
   "./lexi/icon.svg",
+  "./revline/icon-192.png",
 ];
 
 const LANDING_PATHS = [
@@ -30,6 +31,7 @@ const LANDING_PATHS = [
   "/sudoku/icon.svg",
   "/lexi/icon-192.png",
   "/lexi/icon.svg",
+  "/revline/icon-192.png",
 ];
 
 self.addEventListener("install", (event) => {
