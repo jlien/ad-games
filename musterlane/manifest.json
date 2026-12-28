@@ -2,6 +2,7 @@
   "name": "Muster Lane",
   "short_name": "Muster Lane",
   "description": "Portrait lane shooter. Drag to slide the squad.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
