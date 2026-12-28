@@ -1,6 +1,7 @@
 "use strict";
 
 const Core = require("../js/core.js");
+const Hints = require("../js/hints.js");
 const Words = require("../js/words.js");
 
 function assert(cond, msg) {
@@ -48,6 +49,13 @@ function testHardMode() {
   const tooFew = Core.hardModeError("CREPT", dupHistory);
   assert(tooFew && /2 E/.test(tooFew), "must keep both revealed E letters: " + tooFew);
   assert(Core.hardModeError("CREEP", dupHistory) == null, "two E letters accepted");
+
+  const hinted = Core.hardModeError("CRANE", [], [{ pos: 2, letter: "A" }]);
+  assert(hinted == null, "hinted letter accepted in matching slot");
+  const missHint = Core.hardModeError("CRATE", [], [{ pos: 4, letter: "E" }]);
+  assert(missHint == null, "hard mode still allows a matching hinted last letter");
+  const wrongHint = Core.hardModeError("CRANE", [], [{ pos: 0, letter: "T" }]);
+  assert(wrongHint && /1st letter must be T/.test(wrongHint), "hinted position required: " + wrongHint);
 }
 
 function testDictionary() {
@@ -129,6 +137,96 @@ function testGameFlow() {
   assert(win.ok && game.status === "won", "accept answer and win");
 }
 
+function testHints() {
+  const entitlement = Hints.createEntitlement();
+  assert(Hints.remaining(entitlement) === 1, "provider starts with 1 free hint");
+  assert(Hints.canGrant(entitlement) === true, "provider can grant the free hint");
+
+  const game = Core.createGame({ mode: "unlimited", answer: "PLANT", hardMode: false });
+  assert(game.hintsRemaining === 1, "fresh game has 1 hint");
+  assert(Array.isArray(game.hints) && game.hints.length === 0, "fresh game has no revealed hints");
+
+  "CRANE".split("").forEach(function (ch) { Core.applyLetter(game, ch); });
+  const firstGuess = Core.submitGuess(game, Words);
+  assert(firstGuess.ok, "setup guess accepted");
+  const greens = Core.greenPositions(game.history);
+  const openBefore = Core.unrevealedPositions(game);
+  assert(openBefore.length >= 1, "need an unrevealed position after first guess");
+  openBefore.forEach(function (pos) {
+    assert(!greens[pos], "unrevealed list skips green positions");
+  });
+
+  const hinted = Core.applyHint(game, function () { return 0; });
+  assert(hinted.ok, "first hint reveals a letter");
+  assert(openBefore.indexOf(hinted.pos) !== -1, "hint chose an unrevealed position");
+  assert(hinted.letter === "PLANT"[hinted.pos], "hint letter matches the answer");
+  assert(game.hintsRemaining === 0, "free hint decremented");
+  assert(game.hints.length === 1 && game.hints[0].pos === hinted.pos, "revealed hint stored");
+  assert(Hints.consume(entitlement) === true, "provider consumes the free hint");
+  assert(Hints.canGrant(entitlement) === false, "provider locks at 0");
+  assert(Hints.remaining(entitlement) === 0, "provider remaining is 0");
+
+  const second = Core.applyHint(game, function () { return 0; });
+  assert(!second.ok && second.reason === "locked", "second hint is locked");
+  assert(game.hintsRemaining === 0, "hints stay at 0");
+  assert(game.hints.length === 1, "locked hint does not reveal another letter");
+
+  const granted = Hints.grant(entitlement, 1);
+  assert(granted === 1, "grant hook can add a future hint");
+
+  const daily = Core.createGame({ mode: "daily", answer: "TRACE", hardMode: false });
+  const unlimited = Core.createGame({ mode: "unlimited", answer: "PLANT", hardMode: false });
+  Core.applyHint(daily, function () { return 0; });
+  assert(daily.hintsRemaining === 0, "daily hint consumed independently");
+  assert(unlimited.hintsRemaining === 1, "unlimited still has its free hint");
+
+  const saved = Core.serializeGame(game);
+  assert(saved.hintsRemaining === 0, "hintsRemaining persist in save");
+  assert(saved.hints.length === 1 && saved.hints[0].letter === hinted.letter, "revealed hint persist in save");
+  const loaded = Core.deserializeGame(saved);
+  assert(loaded.hintsRemaining === 0, "reload keeps 0 hints");
+  assert(loaded.hints.length === 1 && loaded.hints[0].pos === hinted.pos, "reload keeps revealed hint");
+  const afterReload = Core.applyHint(loaded, function () { return 0; });
+  assert(!afterReload.ok && afterReload.reason === "locked", "reload cannot bypass the hint limit");
+
+  const keys = Core.keyboardMarks(game.history, game.hints);
+  assert(keys[hinted.letter] === Core.EXACT, "hinted letter is marked correct on the keyboard");
+
+  const complete = Core.createGame({ mode: "unlimited", answer: "ABCDE", hardMode: false });
+  complete.history = [
+    { guess: "Axxxx", marks: [Core.EXACT, Core.ABSENT, Core.ABSENT, Core.ABSENT, Core.ABSENT] },
+    { guess: "xBxxx", marks: [Core.ABSENT, Core.EXACT, Core.ABSENT, Core.ABSENT, Core.ABSENT] },
+    { guess: "xxCxx", marks: [Core.ABSENT, Core.ABSENT, Core.EXACT, Core.ABSENT, Core.ABSENT] },
+    { guess: "xxxDx", marks: [Core.ABSENT, Core.ABSENT, Core.ABSENT, Core.EXACT, Core.ABSENT] },
+    { guess: "xxxxE", marks: [Core.ABSENT, Core.ABSENT, Core.ABSENT, Core.ABSENT, Core.EXACT] },
+  ];
+  complete.hintsRemaining = 1;
+  const wasted = Core.applyHint(complete);
+  assert(!wasted.ok && wasted.reason === "complete", "do not hint when every position is already green");
+  assert(complete.hintsRemaining === 1, "complete board does not consume the free hint");
+  assert(complete.hints.length === 0, "complete board stores no extra hint");
+
+  const over = Core.createGame({ mode: "unlimited", answer: "PLANT", hardMode: false });
+  over.status = "won";
+  const ignored = Core.applyHint(over);
+  assert(!ignored.ok && ignored.reason === "done", "won game ignores hints");
+  assert(over.hintsRemaining === 1, "won game does not consume a hint");
+
+  const hard = Core.createGame({ mode: "unlimited", answer: "PLANT", hardMode: true });
+  const hardHint = Core.applyHint(hard, function () { return 0; });
+  assert(hardHint.ok, "hard mode can take a hint");
+  "CRANE".split("").forEach(function (ch) { Core.applyLetter(hard, ch); });
+  const hardSubmit = Core.submitGuess(hard, Words);
+  if (hard.answer[hardHint.pos] !== "CRANE"[hardHint.pos]) {
+    assert(!hardSubmit.ok && hardSubmit.reason === "hard", "hard mode requires the hinted letter");
+    hard.current = "PLANT";
+    const recovered = Core.submitGuess(hard, Words);
+    assert(recovered.ok && hard.status === "won", "hard mode still accepts a guess that uses the hint");
+  } else {
+    assert(hardSubmit.ok, "hard mode accepts a guess that already matches the hint");
+  }
+}
+
 function main() {
   console.log("evaluate duplicates");
   testEvaluate();
@@ -140,6 +238,8 @@ function main() {
   testDailyAndStats();
   console.log("game flow");
   testGameFlow();
+  console.log("hints");
+  testHints();
   console.log("ok");
 }
 
