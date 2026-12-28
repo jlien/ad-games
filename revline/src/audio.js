@@ -1,15 +1,10 @@
-/* Procedural Web Audio: unlocked on first gesture, tier-scaled engine + SFX. */
-(function (root, factory) {
-  const api = factory();
-  if (typeof module === "object" && module.exports) module.exports = api;
-  root.RevlineAudio = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
   const MUTE_KEY = "revline-mute";
   let ctx = null;
   let master = null;
   let engine = null;
+  let rocketNode = null;
   let muted = false;
   let unlocked = false;
 
@@ -120,11 +115,50 @@
   function setEngine(tier, speed, racing) {
     if (!engine || !ctx) return;
     const t = Math.max(0, tier | 0);
-    const base = 58 + t * 16 + speed * 1.4;
+    const base = 54 + t * 15 + speed * 1.55;
     const now = ctx.currentTime;
     engine.osc.frequency.setTargetAtTime(base, now, 0.08);
     engine.osc2.frequency.setTargetAtTime(base * 1.5, now, 0.08);
-    engine.gain.gain.setTargetAtTime(racing && !muted ? 0.045 + t * 0.006 : 0.0001, now, 0.12);
+    engine.gain.gain.setTargetAtTime(racing && !muted ? 0.04 + t * 0.006 : 0.0001, now, 0.12);
+  }
+
+  function slingStretch(pull) {
+    if (!ctx || muted) return;
+    tone(140 + pull * 180, 0.05, "triangle", 0.05);
+  }
+
+  function slingSnap() {
+    noiseBurst(0.12, 0.2, 500);
+    tone(220, 0.1, "square", 0.1);
+    tone(440, 0.14, "triangle", 0.08);
+  }
+
+  function rocket(on) {
+    if (!ctx) return;
+    if (on && !rocketNode) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.value = 90;
+      gain.gain.value = muted ? 0 : 0.05;
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start();
+      rocketNode = { osc: osc, gain: gain };
+    } else if (!on && rocketNode) {
+      try { rocketNode.osc.stop(); } catch (e) {}
+      rocketNode = null;
+    }
+  }
+
+  function whoosh() {
+    noiseBurst(0.22, 0.16, 700);
+    tone(320, 0.16, "sine", 0.06);
+  }
+
+  function thud() {
+    noiseBurst(0.14, 0.2, 90);
+    tone(80, 0.12, "triangle", 0.1);
   }
 
   function gate(good) {
@@ -133,7 +167,6 @@
       tone(784, 0.16, "sine", 0.12);
     } else {
       tone(196, 0.18, "square", 0.1);
-      tone(147, 0.22, "sawtooth", 0.08);
     }
   }
 
@@ -159,11 +192,6 @@
     tone(90, 0.22, "sawtooth", 0.12);
   }
 
-  function nitro() {
-    tone(220, 0.18, "sawtooth", 0.1);
-    tone(440, 0.2, "triangle", 0.08);
-  }
-
   function win() {
     evolve();
     setTimeout(function () { tone(988, 0.28, "sine", 0.14); }, 280);
@@ -174,20 +202,23 @@
     tone(110, 0.4, "triangle", 0.1);
   }
 
-  return {
+export default {
     MUTE_KEY,
     unlock,
     setMuted,
     isMuted,
     state,
     setEngine,
+    slingStretch,
+    slingSnap,
+    rocket,
+    whoosh,
+    thud,
     gate,
     evolve,
     coin,
     smash,
     crash,
-    nitro,
     win,
     fail,
   };
-});

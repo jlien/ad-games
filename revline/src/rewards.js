@@ -1,9 +1,3 @@
-/* Reward entitlement: 1 free 2× payout boost and 1 free garage crate per daily reset. */
-(function (root, factory) {
-  const api = factory();
-  if (typeof module === "object" && module.exports) module.exports = api;
-  root.RevlineRewards = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
   const STORAGE_KEY = "revline-rewards-v1";
@@ -58,7 +52,6 @@
     return true;
   }
 
-  // Future rewarded-ad views or IAP packs can call grantBoost/grantCrate.
   function grantBoost(entitlement, count) {
     if (!entitlement) return 0;
     entitlement.boostsRemaining = remainingBoosts(entitlement) + Math.max(0, count | 0);
@@ -141,7 +134,7 @@
     return remaining > 0 ? "(" + remaining + " Free)" : "(0 Free)";
   }
 
-  return {
+export default {
     STORAGE_KEY,
     FREE_BOOSTS_PER_DAY,
     FREE_CRATES_PER_DAY,
@@ -163,4 +156,3 @@
     outOfCratesCopy,
     freeLabel,
   };
-});

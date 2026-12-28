@@ -1,0 +1,18 @@
+{
+  "name": "revline",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config vite.config.mjs",
+    "build": "vite build --config vite.config.mjs && node scripts/write-sw.mjs",
+    "test": "node tests/core.test.js && node tests/sim.js",
+    "sim": "node tests/sim.js"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.7"
+  }
+}

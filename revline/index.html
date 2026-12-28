@@ -8,15 +8,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Revline">
   <meta name="theme-color" content="#0b0d12">
-  <meta name="description" content="Revline — evolve a brass buggy into a pulse hypercar on a shifting highway.">
+  <meta name="description" content="Revline — slingshot launch, drive 3D hills, jump ramps, and evolve a brass buggy into a pulse hypercar.">
   <title>Revline</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="stylesheet" href="./css/style.css">
+  <script type="module" crossorigin src="./assets/index-DkvUULAV.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DLZ2aQ7u.css">
 </head>
 <body>
-  <canvas id="view" aria-label="Revline highway"></canvas>
+  <canvas id="view" aria-label="Revline 3D course"></canvas>
 
   <header class="topbar">
     <a class="brand" href="../"><strong>Revline</strong>Ad Games</a>
@@ -24,39 +25,49 @@
   </header>
 
   <div class="hud" id="hud" hidden>
-    <div class="hud-row"><span id="stage-text">Stage 1 / 20</span><span id="coin-text">0</span></div>
+    <div class="hud-row"><span id="stage-text">Foothills</span><span id="coin-text">0</span></div>
     <div class="hud-row"><span id="tier-name">1925 Brass Buggy</span><span id="year-text">1925</span></div>
     <div class="hull"><i id="hull-fill"></i></div>
     <div class="hud-row"><span>Hull</span><span id="hull-text">100 / 100</span></div>
+    <div class="fuel"><i id="fuel-fill"></i></div>
+    <div class="hud-row"><span id="dist-text">0 m</span><span id="fuel-text">Fuel 100</span></div>
   </div>
 
   <section class="panel" id="garage">
     <div class="hero">
-      <canvas id="garage-car" width="320" height="148"></canvas>
       <div>
         <div class="muted">Garage bank</div>
         <div class="bank"><span id="bank-coins">0</span> coins</div>
-        <p class="muted">Drag the highway to evolve through six original machines. Green gates lift the year; red gates rust the build.</p>
+        <p class="muted">Slingshot, hills, jumps, rockets, evolution.</p>
       </div>
     </div>
     <div class="hooks">
       <button id="boost-btn" type="button">2× Run Payout (1 Free)</button>
       <button id="crate-btn" type="button">Garage Bonus Crate (1 Free)</button>
-      <button id="endless-btn" type="button">Endless</button>
+      <button id="launch-btn" class="primary" type="button">Launch</button>
+      <button id="endless-btn" type="button">Endless Distance</button>
     </div>
     <h2>Upgrades</h2>
     <div id="stat-list"></div>
+    <h2>Biomes</h2>
+    <div class="chips" id="biome-list"></div>
+    <h2>Cars</h2>
+    <div class="chips" id="tier-list"></div>
+    <h2>Paint</h2>
+    <div class="chips" id="paint-list"></div>
     <h2>Challenges</h2>
     <div id="challenge-list"></div>
-    <h2>Campaign</h2>
-    <div class="stage-grid" id="stage-grid"></div>
   </section>
 
-  <div id="play-layer" hidden></div>
+  <div class="play-ui" id="play-layer" hidden>
+    <div class="gauge" id="gauge" hidden><i id="gauge-fill"></i><b id="sweet-mark"></b></div>
+    <div class="sling-hint" id="sling-hint">Pull back, hit the sweet spot, release to launch</div>
+    <button id="rocket-btn" type="button">ROCKET</button>
+  </div>
 
   <section class="results" id="results" hidden>
     <div class="results-card">
-      <h2 id="result-title">Stage Clear</h2>
+      <h2 id="result-title">Course Clear</h2>
       <p id="result-body" class="muted"></p>
       <p id="result-pay" class="bank"></p>
       <div class="results-actions">
@@ -75,12 +86,5 @@
     </div>
   </section>
 
-  <script src="./js/rng.js"></script>
-  <script src="./js/rewards.js"></script>
-  <script src="./js/core.js"></script>
-  <script src="./js/engine.js"></script>
-  <script src="./js/audio.js"></script>
-  <script src="./js/render.js"></script>
-  <script src="./js/app.js"></script>
 </body>
 </html>

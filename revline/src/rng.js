@@ -1,9 +1,3 @@
-/* Deterministic mulberry32 RNG for stages, sims, and daily challenges. */
-(function (root, factory) {
-  const api = factory();
-  if (typeof module === "object" && module.exports) module.exports = api;
-  root.RevlineRng = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
   function mulberry32(seed) {
@@ -46,5 +40,4 @@
     };
   }
 
-  return { mulberry32, hashSeed, create };
-});
+export default { mulberry32, hashSeed, create };
