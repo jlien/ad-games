@@ -1,22 +1,6 @@
 /* Revline service worker — prefix-isolated offline cache. */
-const CACHE = "revline-v1";
-const PRECACHE = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./sw.js",
-  "./css/style.css",
-  "./js/rng.js",
-  "./js/rewards.js",
-  "./js/core.js",
-  "./js/engine.js",
-  "./js/audio.js",
-  "./js/render.js",
-  "./js/app.js",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./apple-touch-icon.png",
-];
+const CACHE = "revline-v2";
+const PRECACHE = ["./","./index.html","./manifest.json","./sw.js","./icon-192.png","./icon-512.png","./apple-touch-icon.png","./assets/index-DLZ2aQ7u.css","./assets/index-DkvUULAV.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
