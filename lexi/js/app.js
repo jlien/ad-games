@@ -5,6 +5,7 @@
   const Core = window.LexiCore;
   const Hints = window.LexiHints;
   const Words = window.LexiWords;
+  const Definitions = window.LexiDefinitions;
   const SAVE_KEY = "lexi-save-v1";
   const STATS_KEY = "lexi-stats-v1";
   const PREFS_KEY = "lexi-prefs-v1";
@@ -17,6 +18,8 @@
   const statusEl = document.getElementById("status");
   const hintBtn = document.getElementById("hint");
   const hintBanner = document.getElementById("hint-banner");
+  const defBanner = document.getElementById("def-banner");
+  const defCard = document.getElementById("def-card");
   const toastEl = document.getElementById("toast");
   const hintsModal = document.getElementById("hints-modal");
   const hintsCopy = document.getElementById("hints-copy");
@@ -217,6 +220,54 @@
     hintBanner.classList.remove("hidden");
   }
 
+  function finishedDefinition(game) {
+    if (!Definitions || typeof Definitions.forFinishedGame !== "function") return null;
+    return Definitions.forFinishedGame(game);
+  }
+
+  function fillDefinition(target, entry, compact) {
+    if (!target) return;
+    if (!entry) {
+      target.classList.add("hidden");
+      if (compact) target.innerHTML = "";
+      return;
+    }
+    target.classList.remove("hidden");
+    if (compact) {
+      target.innerHTML = "";
+      const word = document.createElement("span");
+      word.className = "def-word";
+      word.textContent = entry.word;
+      const pos = document.createElement("span");
+      pos.className = "def-pos";
+      pos.textContent = entry.pos;
+      const text = document.createElement("span");
+      text.className = "def-text";
+      text.textContent = entry.def;
+      target.appendChild(word);
+      target.appendChild(pos);
+      target.appendChild(text);
+      target.setAttribute("aria-label", entry.word + ", " + entry.pos + ". " + entry.def);
+    } else {
+      document.getElementById("def-kicker").textContent = "Definition";
+      document.getElementById("def-word").textContent = entry.word;
+      document.getElementById("def-pos").textContent = entry.pos;
+      document.getElementById("def-text").textContent = entry.def;
+    }
+  }
+
+  function renderDefinitionBanner() {
+    const game = currentGame();
+    const entry = finishedDefinition(game);
+    fillDefinition(defBanner, entry, true);
+  }
+
+  function renderDefinitionCard() {
+    const game = currentGame();
+    const entry = finishedDefinition(game);
+    fillDefinition(defCard, entry, false);
+  }
+
   function showToast(text) {
     toastEl.textContent = text || "";
     toastEl.classList.remove("hidden");
@@ -316,6 +367,7 @@
     applyChrome();
     renderHintHud();
     renderHintBanner();
+    renderDefinitionBanner();
     renderBoard();
     renderKeyboard();
     renderStatus();
@@ -366,6 +418,7 @@
     }
     renderHintHud();
     renderHintBanner();
+    renderDefinitionBanner();
     renderKeyboard();
     renderStatus();
     setTimeout(function () { openStats(); }, 700);
@@ -513,6 +566,7 @@
     const shareBtn = document.getElementById("share-btn");
     const game = currentGame();
     shareBtn.disabled = !(game && game.status !== "playing" && game.mode === statsTab);
+    renderDefinitionCard();
   }
 
   function openStats() {
@@ -594,6 +648,10 @@
       unlockAudio();
       useHint();
     });
+    defBanner.addEventListener("click", function () {
+      if (!finishedDefinition(currentGame())) return;
+      openStats();
+    });
     document.getElementById("help-btn").addEventListener("click", function () { openModal("help-modal"); });
     document.getElementById("help-close").addEventListener("click", function () {
       closeModal("help-modal");
@@ -660,6 +718,7 @@
     render: render,
     startUnlimited: function () { startUnlimited(true); persist(); render(); },
     useHint: useHint,
+    getDefinition: function () { return finishedDefinition(currentGame()); },
   };
 
   boot();
