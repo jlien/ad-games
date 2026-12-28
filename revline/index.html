@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Revline">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="description" content="Revline — evolve a brass buggy into a pulse hypercar on a shifting highway.">
+  <title>Revline</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Revline highway"></canvas>
+
+  <header class="topbar">
+    <a class="brand" href="../"><strong>Revline</strong>Ad Games</a>
+    <button id="mute" type="button" aria-label="Mute sound">Sound</button>
+  </header>
+
+  <div class="hud" id="hud" hidden>
+    <div class="hud-row"><span id="stage-text">Stage 1 / 20</span><span id="coin-text">0</span></div>
+    <div class="hud-row"><span id="tier-name">1925 Brass Buggy</span><span id="year-text">1925</span></div>
+    <div class="hull"><i id="hull-fill"></i></div>
+    <div class="hud-row"><span>Hull</span><span id="hull-text">100 / 100</span></div>
+  </div>
+
+  <section class="panel" id="garage">
+    <div class="hero">
+      <canvas id="garage-car" width="320" height="148"></canvas>
+      <div>
+        <div class="muted">Garage bank</div>
+        <div class="bank"><span id="bank-coins">0</span> coins</div>
+        <p class="muted">Drag the highway to evolve through six original machines. Green gates lift the year; red gates rust the build.</p>
+      </div>
+    </div>
+    <div class="hooks">
+      <button id="boost-btn" type="button">2× Run Payout (1 Free)</button>
+      <button id="crate-btn" type="button">Garage Bonus Crate (1 Free)</button>
+      <button id="endless-btn" type="button">Endless</button>
+    </div>
+    <h2>Upgrades</h2>
+    <div id="stat-list"></div>
+    <h2>Challenges</h2>
+    <div id="challenge-list"></div>
+    <h2>Campaign</h2>
+    <div class="stage-grid" id="stage-grid"></div>
+  </section>
+
+  <div id="play-layer" hidden></div>
+
+  <section class="results" id="results" hidden>
+    <div class="results-card">
+      <h2 id="result-title">Stage Clear</h2>
+      <p id="result-body" class="muted"></p>
+      <p id="result-pay" class="bank"></p>
+      <div class="results-actions">
+        <button class="primary" id="again-btn" type="button">Garage</button>
+        <button id="retry-btn" type="button">Retry</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="sheet" hidden>
+    <div class="sheet-card">
+      <h2 id="sheet-title">Out of Free Boosts</h2>
+      <p id="sheet-body"></p>
+      <p id="sheet-note" class="muted"></p>
+      <button class="primary" id="sheet-close" type="button">OK</button>
+    </div>
+  </section>
+
+  <script src="./js/rng.js"></script>
+  <script src="./js/rewards.js"></script>
+  <script src="./js/core.js"></script>
+  <script src="./js/engine.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/render.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

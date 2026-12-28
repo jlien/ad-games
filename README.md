@@ -11,7 +11,8 @@ A collection of original, playable browser & mobile PWA games, hosted on GitHub 
 | Muster Lane | https://jlien.github.io/ad-games/musterlane/ | Squad lane shooter — 25 stages + Endless |
 | Sudoku | https://jlien.github.io/ad-games/sudoku/ | Unique-solution 9×9 puzzles with long-press / double-tap note mode |
 | Lexi | https://jlien.github.io/ad-games/lexi/ | 5-letter word puzzle with Daily and Unlimited modes, fully offline |
+| Revline | https://jlien.github.io/ad-games/revline/ | Highway evolution runner — 20 stages + Endless, garage upgrades, offline PWA |
 
-All games are purely static client-side PWAs with offline support. Open a game once while online, then it boots and plays in airplane mode. Each game's service worker only manages caches with its own prefix (`chess-`, `tidebloom-`, `muster-lane-`, `sudoku-`, `lexi-`). The collection landing page uses `ad-games-root-` so the games can share the jlien.github.io origin safely.
+All games are purely static client-side PWAs with offline support. Open a game once while online, then it boots and plays in airplane mode. Each game's service worker only manages caches with its own prefix (`chess-`, `tidebloom-`, `muster-lane-`, `sudoku-`, `lexi-`, `revline-`). The collection landing page uses `ad-games-root-` so the games can share the jlien.github.io origin safely.
 
 Game service workers are registered under each game's folder (`/ad-games/chess/`, and so on). Browsers give the longest matching scope control, so those workers take precedence over the root collection worker at `/ad-games/`.
