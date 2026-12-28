@@ -44,7 +44,7 @@ const precache = [
 ];
 
 const sw = `/* Revline service worker — prefix-isolated offline cache. */
-const CACHE = "revline-v2";
+const CACHE = "revline-v3";
 const PRECACHE = ${JSON.stringify(precache)};
 
 self.addEventListener("install", (event) => {

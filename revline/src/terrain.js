@@ -137,7 +137,8 @@ import Core from "./core.js";
     const hills =
       phys.hillAmp * Math.sin(z * phys.hillFreq + phase.p1) +
       phys.hillAmp2 * Math.sin(z * phys.hillFreq2 + phase.p2);
-    const crest = z < 28 ? phys.crest * Math.pow(1 - z / 28, 1.35) : 0;
+    const crestZ = Math.max(0, z);
+    const crest = crestZ < 28 ? phys.crest * Math.pow(1 - crestZ / 28, 1.35) : 0;
     return 2.4 + hills + crest;
   }
 
