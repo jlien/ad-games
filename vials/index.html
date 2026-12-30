@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Vials">
+  <meta name="description" content="Original potion-sort puzzle. Pour matching liquids until every vial is pure.">
+  <title>Vials</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="brand">
+        <a href="../">Ad Games</a>
+        <h1>Vials</h1>
+      </div>
+      <div class="tools">
+        <button class="icon-btn" id="stats-btn" type="button" aria-label="Statistics">▦</button>
+        <button class="icon-btn" id="help-btn" type="button" aria-label="How to play">?</button>
+        <button class="icon-btn" id="mute" type="button" aria-label="Mute sound">♪</button>
+      </div>
+    </header>
+
+    <section class="home" id="view-home">
+      <div class="hero">
+        <b>Sort every vial until the liquid is pure.</b>
+        <p>Tap a vial to lift it, then tap another to pour. A pour only works onto an empty vial or a matching top color.</p>
+      </div>
+      <div class="mode-grid">
+        <button class="mode-btn" id="go-campaign" type="button"><b>Campaign</b><span>60 hand-checked boards with a rising ramp</span></button>
+        <button class="mode-btn" id="go-daily" type="button"><b>Daily Puzzle</b><span>Same board for everyone today</span></button>
+        <button class="mode-btn" id="go-endless" type="button"><b>Endless</b><span>Fresh seeded boards that keep climbing</span></button>
+      </div>
+    </section>
+
+    <section class="select hidden" id="view-select">
+      <div class="hud">
+        <button class="btn" id="select-back" type="button">Home</button>
+        <span class="pill">Cleared <b id="cleared-count">0</b> / 60</span>
+      </div>
+      <div class="level-grid" id="level-grid" aria-label="Campaign levels"></div>
+    </section>
+
+    <section class="play hidden" id="view-play">
+      <div class="hud">
+        <button class="btn" id="play-back" type="button">Back</button>
+        <span class="pill" id="level-pill">Level <b id="level-label">1</b></span>
+        <span class="pill">Moves <b id="moves">0</b></span>
+        <span class="pill">Time <b id="timer">0:00</b></span>
+      </div>
+      <p class="help" id="status">Tap a vial, then tap another to pour.</p>
+      <div class="board-wrap" id="board-wrap">
+        <div class="board" id="board" aria-label="Vial board"></div>
+        <canvas class="pour-canvas" id="pour-canvas"></canvas>
+      </div>
+      <div class="actions">
+        <button class="btn" id="undo" type="button">Undo</button>
+        <button class="btn" id="restart" type="button">Restart</button>
+        <button class="btn" id="hint" type="button">Hint (1)</button>
+        <button class="btn" id="boost" type="button">+1 Vial (1)</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal hidden" id="win-modal" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="card">
+      <h2 id="win-title">Sorted</h2>
+      <p id="win-stats"></p>
+      <div class="modal-actions">
+        <button class="btn" id="win-home" type="button">Home</button>
+        <button class="btn primary" id="win-next" type="button">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="stuck-modal" role="dialog" aria-modal="true" aria-labelledby="stuck-title">
+    <div class="card">
+      <h2 id="stuck-title">No moves left</h2>
+      <p>Every remaining pour is blocked. Undo a step, restart the board, or add the free extra vial.</p>
+      <div class="modal-actions">
+        <button class="btn" id="stuck-undo" type="button">Undo</button>
+        <button class="btn" id="stuck-restart" type="button">Restart</button>
+        <button class="btn primary" id="stuck-boost" type="button">+1 Vial</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="hints-modal" role="dialog" aria-modal="true" aria-labelledby="hints-title">
+    <div class="card">
+      <h2 id="hints-title">Out of free hints</h2>
+      <p id="hints-copy">You've used your free hint for this level. Each new level includes 1 free hint.</p>
+      <p class="muted-note" id="hints-note">Extra hints are not available yet.</p>
+      <button class="btn primary" id="hints-close" type="button">OK</button>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="boosts-modal" role="dialog" aria-modal="true" aria-labelledby="boosts-title">
+    <div class="card">
+      <h2 id="boosts-title">Out of extra vials</h2>
+      <p id="boosts-copy">You've used your free extra vial for this level. Each new level includes 1 free extra vial.</p>
+      <p class="muted-note" id="boosts-note">Extra vials are not available yet.</p>
+      <button class="btn primary" id="boosts-close" type="button">OK</button>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="stats-modal" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+    <div class="card">
+      <h2 id="stats-title">Statistics</h2>
+      <dl class="stat-grid" id="stat-grid"></dl>
+      <button class="btn primary" id="stats-close" type="button">Close</button>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="card">
+      <h2 id="help-title">How to play</h2>
+      <p>Tap a vial to lift it, then tap another to pour. Only the contiguous top run of one color moves, and only onto empty glass or the same color.</p>
+      <p>Later boards hide lower layers, cork vials until enough others are finished, and lock some vials to a single color. Each level includes 1 free hint and 1 free extra vial.</p>
+      <button class="btn primary" id="help-close" type="button">Play</button>
+    </div>
+  </div>
+
+  <script src="./js/rng.js"></script>
+  <script src="./js/core.js"></script>
+  <script src="./js/solver.js"></script>
+  <script src="./js/hints.js"></script>
+  <script src="./js/boosts.js"></script>
+  <script src="./js/stats.js"></script>
+  <script src="./js/campaign-data.js"></script>
+  <script src="./js/levels.js"></script>
+  <script src="./js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    }
+  </script>
+</body>
+</html>
