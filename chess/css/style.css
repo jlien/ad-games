@@ -33,6 +33,21 @@ body {
 }
 
 header { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; flex-direction: column; gap: 2px; }
+.brand a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  width: fit-content;
+  padding: 0 2px;
+}
+.brand a:hover, .brand a:focus-visible { color: var(--text); }
 h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.5px; }
 
 .pill {

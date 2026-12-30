@@ -12,7 +12,10 @@
 <body>
 <main class="app">
   <header>
-    <h1>Chess</h1>
+    <div class="brand">
+      <a href="../">Ad Games</a>
+      <h1>Chess</h1>
+    </div>
     <div class="rating-line">
       <span id="player-rating" class="pill">You: 1200</span>
       <span id="ai-rating" class="pill">AI: 1200</span>
@@ -118,7 +121,7 @@
 <script src="js/app.js"></script>
 <script>
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=11").catch((err) => console.warn("SW register failed:", err));
+  navigator.serviceWorker.register("sw.js?v=12").catch((err) => console.warn("SW register failed:", err));
 }
 </script>
 </body>
