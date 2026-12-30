@@ -1,7 +1,7 @@
 /* Chess service worker: offline support with prefix-isolated caches.
  * HTML/JS/CSS/manifest/sw.js: network-first with cache fallback.
  * Icons and audio: cache-first. */
-const CACHE = "chess-v10";
+const CACHE = "chess-v11";
 const PRECACHE = [
   "./",
   "./index.html",
