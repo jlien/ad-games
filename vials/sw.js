@@ -1,5 +1,5 @@
 /* Vials service worker — prefix-isolated offline cache. */
-const CACHE = "vials-v1";
+const CACHE = "vials-v2";
 const PRECACHE = [
   "./",
   "./index.html",

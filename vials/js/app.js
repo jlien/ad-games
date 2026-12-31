@@ -1,4 +1,4 @@
-/* Vials UI: tap-to-pour, animation, audio, campaign/daily/endless, hints. */
+/* Vials UI: tap-to-pour, traveling pour animation, audio, campaign/daily/endless. */
 (function () {
   "use strict";
 
@@ -10,9 +10,10 @@
   const Levels = window.VialsLevels;
   const Rng = window.VialsRng;
 
-  const SAVE_KEY = "vials-save-v1";
+  const SAVE_KEY = "vials-save-v2";
   const MUTE_KEY = "vials-mute-v1";
   const PROGRESS_KEY = "vials-progress-v1";
+  const POUR_MS = 640;
 
   const homeView = document.getElementById("view-home");
   const selectView = document.getElementById("view-select");
@@ -51,6 +52,10 @@
   let lastStamp = 0;
   let endlessRound = 1;
   let frameSamples = [];
+  let pourDebug = null;
+  let pourAlign = null;
+  let pourHold = null;
+  let pourHoldWait = null;
 
   function loadProgress() {
     try {
@@ -77,7 +82,11 @@
   }
 
   function loadGame() {
-    try { return JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (e) { return null; }
+    try {
+      return JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem("vials-save-v1") || "null");
+    } catch (e) {
+      return null;
+    }
   }
 
   function formatTime(ms) {
@@ -185,7 +194,47 @@
     if (c.pattern === "checks") extra = "linear-gradient(45deg, #ffffff18 25%, transparent 25% 75%, #ffffff18 75%),";
     if (c.pattern === "diamonds") extra = "linear-gradient(135deg, #ffffff22 25%, transparent 25%),";
     if (c.pattern === "waves") extra = "repeating-linear-gradient(180deg, #ffffff18 0 3px, transparent 3px 8px),";
-    return extra + "linear-gradient(180deg, " + c.glow + ", " + c.fill + ")";
+    return extra + "linear-gradient(180deg, " + c.glow + ", " + c.fill + " 72%)";
+  }
+
+  function paintLiquid(vialEl, vial, fillUnits) {
+    const liquid = vialEl.querySelector(".liquid");
+    if (!liquid) return;
+    const units = fillUnits == null ? vial.layers.length : fillUnits;
+    const glass = vialEl.querySelector(".glass");
+    const glassH = glass ? glass.clientHeight - 6 : 120;
+    liquid.style.height = Math.max(0, (units / Core.CAPACITY) * glassH) + "px";
+    liquid.innerHTML = "";
+    if (units <= 0.001) return;
+    const shown = Math.max(units, 0.001);
+    for (let s = 0; s < vial.layers.length; s++) {
+      const remain = shown - s;
+      if (remain <= 0) break;
+      const frac = Math.min(1, remain);
+      const seg = document.createElement("div");
+      seg.className = "seg";
+      seg.style.height = ((frac / shown) * 100) + "%";
+      if (vial.hidden[s]) seg.classList.add("hidden-layer");
+      else seg.style.background = layerStyle(vial.layers[s]);
+      liquid.appendChild(seg);
+    }
+    const top = document.createElement("div");
+    top.className = "meniscus";
+    const topColor = vial.layers[Math.min(vial.layers.length, Math.ceil(shown)) - 1];
+    const topHidden = vial.hidden[Math.min(vial.layers.length, Math.ceil(shown)) - 1];
+    top.style.background = topHidden ? "#3f3f55" : colorInfo(topColor).glow;
+    liquid.appendChild(top);
+    const gloss = document.createElement("div");
+    gloss.className = "liquid-gloss";
+    liquid.appendChild(gloss);
+    if (units >= 1) {
+      const b1 = document.createElement("i");
+      b1.className = "bubble";
+      const b2 = document.createElement("i");
+      b2.className = "bubble b2";
+      liquid.appendChild(b1);
+      liquid.appendChild(b2);
+    }
   }
 
   function renderBoard() {
@@ -201,32 +250,32 @@
       btn.setAttribute("aria-label", "Vial " + (i + 1));
       if (game.selected === i) btn.classList.add("selected");
       if (Core.isComplete(vial)) btn.classList.add("complete");
+      if (vial.lockColor) {
+        btn.classList.add("locked-vial");
+        btn.style.setProperty("--lock", colorInfo(vial.lockColor).glow);
+      }
       if (game.hintMove && game.hintMove.from === i) btn.classList.add("hint-from");
       if (game.hintMove && game.hintMove.to === i) btn.classList.add("hint-to");
+
       const tube = document.createElement("div");
       tube.className = "tube";
-      const lip = document.createElement("div");
-      lip.className = "lip";
+      const cast = document.createElement("div");
+      cast.className = "cast";
+      const mouth = document.createElement("div");
+      mouth.className = "mouth";
       const glass = document.createElement("div");
       glass.className = "glass";
-      const layers = document.createElement("div");
-      layers.className = "layers";
-      for (let s = 0; s < Core.CAPACITY; s++) {
-        const layer = document.createElement("div");
-        layer.className = "layer";
-        if (s < vial.layers.length) {
-          if (vial.hidden[s]) layer.classList.add("hidden-layer");
-          else layer.style.background = layerStyle(vial.layers[s]);
-        }
-        layers.appendChild(layer);
-      }
-      glass.appendChild(layers);
-      tube.appendChild(lip);
+      const liquid = document.createElement("div");
+      liquid.className = "liquid";
+      glass.appendChild(liquid);
+      tube.appendChild(cast);
       tube.appendChild(glass);
+      tube.appendChild(mouth);
+
       if (Core.isSealed(vial, game.vials)) {
         const cork = document.createElement("div");
-        cork.className = "cork";
-        cork.textContent = "Cork " + vial.corkNeed;
+        cork.className = "cork sealed";
+        cork.textContent = String(vial.corkNeed);
         tube.appendChild(cork);
       } else if (Core.isComplete(vial)) {
         const cork = document.createElement("div");
@@ -243,6 +292,7 @@
       }
       btn.appendChild(tube);
       boardEl.appendChild(btn);
+      paintLiquid(btn, vial);
     });
     resizeCanvas();
   }
@@ -278,44 +328,171 @@
     return boardEl.querySelector('.vial[data-i="' + i + '"]');
   }
 
-  function animatePour(from, to, color, done) {
+  function mouthPoint(el) {
+    const tube = el.querySelector(".tube") || el;
+    const mouth = el.querySelector(".mouth") || el;
+    const vialRect = el.getBoundingClientRect();
+    const localX = mouth.offsetLeft + mouth.offsetWidth / 2;
+    const localY = mouth.offsetTop + mouth.offsetHeight / 2;
+    const originX = tube.offsetWidth * 0.5;
+    const originY = tube.offsetHeight * 0.08;
+    const raw = getComputedStyle(tube).transform;
+    const matrix = !raw || raw === "none" ? new DOMMatrix() : new DOMMatrix(raw);
+    const dx = localX - originX;
+    const dy = localY - originY;
+    return {
+      x: vialRect.left + originX + matrix.a * dx + matrix.c * dy + matrix.e,
+      y: vialRect.top + originY + matrix.b * dx + matrix.d * dy + matrix.f,
+    };
+  }
+
+  function easeInOut(t) {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function chooseSide(srcRect, destRect) {
+    const roomLeft = destRect.left;
+    const roomRight = window.innerWidth - destRect.right;
+    if (Math.abs(roomLeft - roomRight) < 18) {
+      return (srcRect.left + srcRect.width / 2) <= (destRect.left + destRect.width / 2) ? -1 : 1;
+    }
+    return roomRight > roomLeft ? 1 : -1;
+  }
+
+  function applyTube(tube, x, y, rot) {
+    tube.style.transform = "translate(" + x + "px," + y + "px) rotate(" + rot + "deg)";
+  }
+
+  function drawStream(srcEl, dstEl, color, alpha) {
+    const wrap = wrapEl.getBoundingClientRect();
+    const s = mouthPoint(srcEl);
+    const d = mouthPoint(dstEl);
+    const x1 = s.x - wrap.left;
+    const y1 = s.y - wrap.top;
+    const x2 = d.x - wrap.left;
+    const y2 = d.y - wrap.top;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = colorInfo(color).fill;
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    const cx = (x1 + x2) / 2;
+    const cy = Math.min(y1, y2) - 10;
+    ctx.quadraticCurveTo(cx, cy, x2, y2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    pourDebug = {
+      phase: pourDebug && pourDebug.phase,
+      sourceMouth: s,
+      destMouth: d,
+      streamStart: { x: s.x, y: s.y },
+      streamEnd: { x: d.x, y: d.y },
+    };
+    pourAlign = {
+      sourceMouth: s,
+      destMouth: d,
+      streamStart: { x: s.x, y: s.y },
+      streamEnd: { x: d.x, y: d.y },
+    };
+  }
+
+  function animatePour(from, to, color, amount, done) {
     const a = vialEl(from);
     const b = vialEl(to);
     if (!a || !b) { done(); return; }
-    const wrap = wrapEl.getBoundingClientRect();
-    const ar = a.getBoundingClientRect();
-    const br = b.getBoundingClientRect();
-    const dir = br.left + br.width / 2 >= ar.left + ar.width / 2 ? 1 : -1;
-    const tube = a.querySelector(".tube") || a;
-    tube.style.transition = "transform 0.18s ease";
-    tube.style.transform = "translate(" + (dir * 10) + "px, -16px) rotate(" + (dir * 58) + "deg)";
+    const tube = a.querySelector(".tube");
+    const srcVial = game.vials[from];
+    const dstVial = game.vials[to];
+    const srcStart = srcVial.layers.length;
+    const dstStart = dstVial.layers.length;
+    a.classList.add("pouring");
+    a.classList.remove("selected");
+
+    const srcRect = a.getBoundingClientRect();
+    const destRect = b.getBoundingClientRect();
+    const side = chooseSide(srcRect, destRect);
+    const destMouth = mouthPoint(b);
+    const hoverX = destMouth.x + side * (destRect.width * 0.58) - (srcRect.left + srcRect.width / 2);
+    const hoverY = destMouth.y - srcRect.height * 0.36 - srcRect.top;
+    const tilt = side * -68;
+    const startLift = { x: 0, y: -12, rot: 0 };
+    const hover = { x: hoverX, y: hoverY, rot: 0 };
+    const poured = { x: hoverX, y: hoverY, rot: tilt };
+
     const start = performance.now();
-    const duration = 520;
-    const fill = colorInfo(color).fill;
     frameSamples = [];
     let last = start;
+    pourDebug = { phase: "lift" };
+
+    function poseAt(t) {
+      if (t < 0.16) {
+        const u = easeInOut(t / 0.16);
+        return { x: 0, y: lerp(0, startLift.y, u), rot: 0, phase: "lift" };
+      }
+      if (t < 0.40) {
+        const u = easeInOut((t - 0.16) / 0.24);
+        return { x: lerp(startLift.x, hover.x, u), y: lerp(startLift.y, hover.y, u), rot: 0, phase: "travel" };
+      }
+      if (t < 0.78) {
+        const u = easeInOut((t - 0.40) / 0.38);
+        return { x: hover.x, y: hover.y, rot: lerp(0, tilt, Math.min(1, u * 1.15)), phase: "pour" };
+      }
+      const u = easeInOut((t - 0.78) / 0.22);
+      return { x: lerp(hover.x, 0, u), y: lerp(hover.y, 0, u), rot: lerp(tilt, 0, u), phase: "return" };
+    }
+
     function frame(now) {
+      if (pourHold && pourDebug && pourDebug.phase === pourHold) {
+        pourHoldWait = function () { requestAnimationFrame(frame); };
+        last = performance.now();
+        return;
+      }
       frameSamples.push(now - last);
       last = now;
-      const t = Math.min(1, (now - start) / duration);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const x1 = ar.left - wrap.left + ar.width / 2 + dir * 16;
-      const y1 = ar.top - wrap.top + 18;
-      const x2 = br.left - wrap.left + br.width / 2;
-      const y2 = br.top - wrap.top + 16;
-      const cx = (x1 + x2) / 2;
-      const cy = Math.min(y1, y2) - 28;
-      ctx.strokeStyle = fill;
-      ctx.lineWidth = 6;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.quadraticCurveTo(cx, cy, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
-      ctx.stroke();
+      const t = Math.min(1, (now - start) / POUR_MS);
+      const pose = poseAt(t);
+      applyTube(tube, pose.x, pose.y, pose.rot);
+
+      if (pose.phase === "pour" || pose.phase === "return") {
+        if (pose.phase === "pour") {
+          applyTube(tube, pose.x, pose.y, pose.rot);
+          const srcMouth = mouthPoint(a);
+          const liveDest = mouthPoint(b);
+          const dx = liveDest.x - srcMouth.x + side * 1;
+          const dy = liveDest.y - 6 - srcMouth.y;
+          applyTube(tube, pose.x + dx, pose.y + dy, pose.rot);
+        }
+        const pourT = pose.phase === "return" ? 1 : Math.max(0, Math.min(1, (t - 0.46) / 0.28));
+        paintLiquid(a, srcVial, srcStart - amount * pourT);
+        const destPreview = {
+          layers: dstVial.layers.concat(Array(Math.max(0, Math.ceil(amount * pourT))).fill(color)),
+          hidden: dstVial.hidden.concat(Array(Math.max(0, Math.ceil(amount * pourT))).fill(false)),
+        };
+        paintLiquid(b, destPreview, dstStart + amount * pourT);
+        if (pose.phase === "pour" && pourT > 0 && pourT < 1) {
+          drawStream(a, b, color, 0.4 + 0.6 * Math.sin(pourT * Math.PI));
+          pourDebug.phase = "pour";
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          pourDebug = { phase: pose.phase };
+        }
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pourDebug = { phase: pose.phase };
+      }
+
       if (t < 1) requestAnimationFrame(frame);
       else {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         tube.style.transform = "";
+        a.classList.remove("pouring");
+        pourDebug = { phase: "done" };
         done();
       }
     }
@@ -375,6 +552,7 @@
     level = nextLevel;
     game = Core.createGame(nextLevel);
     busy = false;
+    pourDebug = null;
     showView("play");
     hideAllModals();
     statusEl.textContent = "Tap a vial, then tap another to pour.";
@@ -408,7 +586,8 @@
   }
 
   function onVial(i) {
-    if (!game || game.won || busy || anyModalOpen()) return;
+    if (!game || game.won || anyModalOpen()) return;
+    if (busy) return;
     unlockAudio();
     sfx("tap");
     if (game.selected == null) {
@@ -438,8 +617,9 @@
       return;
     }
     const color = Core.topColor(game.vials[from]);
+    const amount = Core.pourAmount(game.vials, from, i);
     busy = true;
-    animatePour(from, i, color, function () {
+    animatePour(from, i, color, amount, function () {
       const result = Core.pour(game, from, i);
       busy = false;
       sfx("pour");
@@ -623,6 +803,18 @@
     getLevel: function () { return level; },
     getAudioState: function () { return audioCtx ? audioCtx.state : "none"; },
     getFrameSamples: function () { return frameSamples.slice(); },
+    getPourDebug: function () { return pourDebug; },
+    getPourAlign: function () { return pourAlign; },
+    holdPourAt: function (phase) { pourHold = phase; },
+    releasePour: function () {
+      pourHold = null;
+      if (pourHoldWait) {
+        const resume = pourHoldWait;
+        pourHoldWait = null;
+        resume();
+      }
+    },
+    isBusy: function () { return busy; },
     startCampaign: startCampaign,
     startDaily: startDaily,
     startEndless: startEndless,
